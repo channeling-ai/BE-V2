@@ -1,0 +1,68 @@
+package channeling.be.global.config;
+
+import channeling.be.global.infrastructure.kafka.ReportResultRecoveryHandler;
+import channeling.be.global.infrastructure.kafka.dto.ReportResultMessage;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
+import org.springframework.kafka.core.ConsumerFactory;
+import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.CommonErrorHandler;
+import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
+import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.support.serializer.JsonDeserializer;
+import org.springframework.util.backoff.FixedBackOff;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@Configuration
+public class KafkaConsumerConfig {
+
+    @Value("${spring.kafka.bootstrap-servers}")
+    private String bootstrapServers;
+
+    @Bean
+    public ConsumerFactory<String, ReportResultMessage> reportResultConsumerFactory() {
+        Map<String, Object> config = new HashMap<>();
+        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        config.put(ConsumerConfig.GROUP_ID_CONFIG, "channeling-be-report-result");
+        config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+
+        JsonDeserializer<ReportResultMessage> deserializer =
+                new JsonDeserializer<>(ReportResultMessage.class, false);
+
+        return new DefaultKafkaConsumerFactory<>(config, new StringDeserializer(), deserializer);
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, ReportResultMessage> reportResultListenerContainerFactory(
+            KafkaTemplate<String, Object> kafkaTemplate,
+            ReportResultRecoveryHandler recoveryHandler) {
+
+        ConcurrentKafkaListenerContainerFactory<String, ReportResultMessage> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
+        factory.setConsumerFactory(reportResultConsumerFactory());
+        factory.setCommonErrorHandler(errorHandler(kafkaTemplate, recoveryHandler));
+        return factory;
+    }
+
+    private CommonErrorHandler errorHandler(
+            KafkaTemplate<String, Object> kafkaTemplate,
+            ReportResultRecoveryHandler recoveryHandler) {
+
+        DeadLetterPublishingRecoverer dltRecoverer = new DeadLetterPublishingRecoverer(kafkaTemplate);
+
+        return new DefaultErrorHandler((record, ex) -> {
+            dltRecoverer.accept(record, ex);
+            if (record.value() instanceof ReportResultMessage message) {
+                recoveryHandler.recover(message);
+            }
+        }, new FixedBackOff(0L, 3L));
+    }
+}
