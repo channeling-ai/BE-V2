@@ -7,7 +7,7 @@ import channeling.be.global.infrastructure.kafka.dto.ReportKafkaMessage;
 import channeling.be.global.infrastructure.redis.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -22,51 +22,37 @@ public class ReportKafkaEventListener {
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final TaskRepository taskRepository;
     private final RedisUtil redisUtil;
-
-    @Value("${KAFKA_OVERVIEW_TOPIC:overview-topic-v2}")
-    private String overviewTopic;
-
-    @Value("${KAFKA_ANALYSIS_TOPIC:analysis-topic-v2}")
-    private String analysisTopic;
+    private final NewTopic overviewTopic;
+    private final NewTopic analysisTopic;
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handleReportKafkaEvent(ReportKafkaEvent event) {
-        ReportKafkaMessage overviewMessage = ReportKafkaMessage.builder()
-                .taskId(event.taskId())
-                .reportId(event.reportId())
-                .step(ReportStep.OVERVIEW)
-                .googleAccessToken(event.googleAccessToken())
-                .skipVectorSave(true)
-                .build();
-
-        ReportKafkaMessage analysisMessage = ReportKafkaMessage.builder()
-                .taskId(event.taskId())
-                .reportId(event.reportId())
-                .step(ReportStep.ANALYSIS)
-                .googleAccessToken(event.googleAccessToken())
-                .skipVectorSave(true)
-                .build();
-
-        sendWithFailureHandling(overviewTopic, overviewMessage, event.taskId(), ReportStep.OVERVIEW, event.userId());
-        sendWithFailureHandling(analysisTopic, analysisMessage, event.taskId(), ReportStep.ANALYSIS, event.userId());
-        log.info("Kafka 메시지 발행 요청 완료 - reportId: {}, taskId: {}", event.reportId(), event.taskId());
-    }
-
-    private void sendWithFailureHandling(String topic, ReportKafkaMessage message, Long taskId, ReportStep step, Long userId) {
         try {
-            kafkaTemplate.send(topic, message).whenComplete((result, ex) -> {
-                if (ex != null) {
-                    handleFailure(topic, taskId, step, userId, ex);
-                }
+            kafkaTemplate.executeInTransaction(ops -> {
+                ops.send(overviewTopic.name(), buildMessage(event, ReportStep.OVERVIEW));
+                ops.send(analysisTopic.name(), buildMessage(event, ReportStep.ANALYSIS));
+                return null;
             });
+            log.info("Kafka 트랜잭션 메시지 발행 완료 - reportId: {}, taskId: {}", event.reportId(), event.taskId());
         } catch (Exception ex) {
-            handleFailure(topic, taskId, step, userId, ex);
+            log.error("Kafka 트랜잭션 발행 실패 - reportId: {}, taskId: {}", event.reportId(), event.taskId(), ex);
+            handleFailure(event.taskId(), ReportStep.OVERVIEW, event.userId());
+            handleFailure(event.taskId(), ReportStep.ANALYSIS, event.userId());
         }
     }
 
-    private void handleFailure(String topic, Long taskId, ReportStep step, Long userId, Throwable ex) {
-        log.error("Kafka 전송 실패 - topic: {}, taskId: {}, step: {}", topic, taskId, step, ex);
+    private ReportKafkaMessage buildMessage(ReportKafkaEvent event, ReportStep step) {
+        return ReportKafkaMessage.builder()
+                .taskId(event.taskId())
+                .reportId(event.reportId())
+                .step(step)
+                .googleAccessToken(event.googleAccessToken())
+                .skipVectorSave(true)
+                .build();
+    }
+
+    private void handleFailure(Long taskId, ReportStep step, Long userId) {
         try {
             switch (step) {
                 case OVERVIEW -> taskRepository.failOverviewStatus(taskId);
