@@ -5,3 +5,9 @@ spring:
     active: ${SPRING_PROFILES_ACTIVE:db,s3,oauth,jwt}
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    topic:
+      overview: ${KAFKA_OVERVIEW_TOPIC:overview-topic-v2}
+      analysis: ${KAFKA_ANALYSIS_TOPIC:analysis-topic-v2}
+      report-result: ${KAFKA_REPORT_RESULT_TOPIC:report-result-v3}
+      partitions: ${KAFKA_TOPIC_PARTITIONS:1}
+      replicas: ${KAFKA_TOPIC_REPLICAS:1}
