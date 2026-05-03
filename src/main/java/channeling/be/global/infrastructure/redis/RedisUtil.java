@@ -153,6 +153,21 @@ public class RedisUtil {
 
     private static final String COMPLETE_CHANNEL = "complete";
 
+    public void publishSuccess(Long userId, String step) {
+        try {
+            String innerMessage = objectMapper.writeValueAsString(
+                    Map.of("status", "success", "step", step)
+            );
+            String payload = objectMapper.writeValueAsString(
+                    Map.of("userId", String.valueOf(userId), "message", innerMessage)
+            );
+            stringRedisTemplate.convertAndSend(COMPLETE_CHANNEL, payload);
+            log.info("Redis 성공 알림 발행 - userId: {}, step: {}", userId, step);
+        } catch (Exception e) {
+            log.error("Redis Publish 실패 - userId: {}, step: {}", userId, step, e);
+        }
+    }
+
     public void publishFailure(Long userId, String step) {
         try {
             String innerMessage = objectMapper.writeValueAsString(
