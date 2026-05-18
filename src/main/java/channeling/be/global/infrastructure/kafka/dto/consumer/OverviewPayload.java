@@ -6,7 +6,7 @@ import java.util.List;
 
 // FastAPI overview 결과 페이로드 (result 하위)
 public record OverviewPayload(
-        String summary,
+        List<SummaryItem> summary,
         MetricsPayload metrics,
         @JsonProperty("comment_analysis") CommentAnalysisPayload commentAnalysis,
         @JsonProperty("overview_summary") ReportSummary overviewSummary
@@ -32,10 +32,10 @@ public record OverviewPayload(
             @JsonProperty("negative_count")          Long negativeCount,
             @JsonProperty("neutral_count")           Long neutralCount,
             @JsonProperty("advice_count")            Long adviceCount,
-            @JsonProperty("positive_pct")            Integer positivePct,
-            @JsonProperty("negative_pct")            Integer negativePct,
-            @JsonProperty("neutral_pct")             Integer neutralPct,
-            @JsonProperty("advice_pct")              Integer advicePct,
+            @JsonProperty("positive_pct")            Double positivePct,
+            @JsonProperty("negative_pct")            Double negativePct,
+            @JsonProperty("neutral_pct")             Double neutralPct,
+            @JsonProperty("advice_pct")              Double advicePct,
             @JsonProperty("representative_comments") List<RepresentativeComment> representativeComments,
             @JsonProperty("category_summaries")      CategorySummaries categorySummaries
     ) {}
@@ -47,6 +47,13 @@ public record OverviewPayload(
             String author,
             @JsonProperty("published_at") String publishedAt,
             @JsonProperty("like_count")   Long likeCount
+    ) {}
+
+    // 영상 구간별 요약 항목
+    public record SummaryItem(
+            String time,
+            String title,
+            String content
     ) {}
 
     // 카테고리별 댓글 한줄 요약

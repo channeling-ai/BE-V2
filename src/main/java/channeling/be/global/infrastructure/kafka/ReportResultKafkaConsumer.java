@@ -87,8 +87,11 @@ public class ReportResultKafkaConsumer {
         String commentAnalysisJson = ca.categorySummaries() != null
                 ? objectMapper.writeValueAsString(ca.categorySummaries()) : null;
 
+        String summaryJson = result.summary() != null
+                ? objectMapper.writeValueAsString(result.summary()) : null;
+
         task.getReport().updateOverview(
-                result.summary(),
+                summaryJson,
                 m.view(), m.viewChannelAvg(),
                 m.likeCount(), m.likeChannelAvg(),
                 m.commentCount(), m.commentChannelAvg(),

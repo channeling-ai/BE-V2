@@ -32,7 +32,7 @@ public class Comment extends BaseEntity {
     @Column
     private Long likeCount;
 
-    @Column(nullable = false)
+    @Column(name = "is_representative", nullable = false)
     @Builder.Default
     private boolean representative = false;
 }

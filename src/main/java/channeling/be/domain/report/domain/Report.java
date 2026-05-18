@@ -68,16 +68,16 @@ public class Report extends BaseEntity {
     private Long negativeComment;
 
     @Column
-    private Integer positivePct;
+    private Double positivePct;
 
     @Column
-    private Integer negativePct;
+    private Double negativePct;
 
     @Column
-    private Integer neutralPct;
+    private Double neutralPct;
 
     @Column
-    private Integer advicePct;
+    private Double advicePct;
 
     @Column(columnDefinition = "TEXT")
     private String commentAnalysis;
@@ -105,8 +105,8 @@ public class Report extends BaseEntity {
                                Long totalCommentCount,
                                Long positiveComment, Long negativeComment,
                                Long neutralComment, Long adviceComment,
-                               Integer positivePct, Integer negativePct,
-                               Integer neutralPct, Integer advicePct,
+                               Double positivePct, Double negativePct,
+                               Double neutralPct, Double advicePct,
                                String commentAnalysis, String overviewSummary) {
         this.summary = summary;
         this.view = view;
