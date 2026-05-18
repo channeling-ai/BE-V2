@@ -12,6 +12,6 @@ public class KafkaMessageProducer {
     private final ApplicationEventPublisher eventPublisher;
 
     public void sendReportMessagesAfterCommit(Long taskId, Long reportId, String googleAccessToken, Long userId) {
-        eventPublisher.publishEvent(new ReportKafkaEvent(taskId, reportId, googleAccessToken, userId));
+        eventPublisher.publishEvent(new ReportKafkaEvent(taskId, reportId, googleAccessToken, userId, null, null, null));
     }
 }

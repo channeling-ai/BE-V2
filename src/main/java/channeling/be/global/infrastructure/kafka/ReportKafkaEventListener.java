@@ -49,6 +49,9 @@ public class ReportKafkaEventListener {
                 .step(step)
                 .googleAccessToken(event.googleAccessToken())
                 .skipVectorSave(true)
+                .startDate(event.startDate())
+                .endDate(event.endDate())
+                .previousReportId(event.previousReportId())
                 .build();
     }
 

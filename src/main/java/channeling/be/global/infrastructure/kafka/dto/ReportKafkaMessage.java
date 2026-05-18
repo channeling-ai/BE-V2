@@ -27,4 +27,13 @@ public class ReportKafkaMessage {
 
     @JsonProperty("skip_vector_save")
     private boolean skipVectorSave;
+
+    @JsonProperty("start_date")
+    private String startDate;
+
+    @JsonProperty("end_date")
+    private String endDate;
+
+    @JsonProperty("previous_report_id")
+    private Long previousReportId;
 }
