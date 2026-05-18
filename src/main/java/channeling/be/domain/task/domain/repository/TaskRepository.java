@@ -39,6 +39,16 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     @Transactional
     @Modifying
+    @Query("UPDATE Task t SET t.overviewStatus = 'COMPLETED' WHERE t.id = :id")
+    void completeOverviewStatus(@Param("id") Long id);
+
+    @Transactional
+    @Modifying
+    @Query("UPDATE Task t SET t.analysisStatus = 'COMPLETED' WHERE t.id = :id")
+    void completeAnalysisStatus(@Param("id") Long id);
+
+    @Transactional
+    @Modifying
     @Query("UPDATE Task t SET t.overviewStatus = 'FAILED' WHERE t.id = :id")
     void failOverviewStatus(@Param("id") Long id);
 

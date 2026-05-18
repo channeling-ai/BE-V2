@@ -1,0 +1,59 @@
+package channeling.be.global.infrastructure.kafka.dto.consumer;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import java.util.List;
+
+// FastAPI overview 결과 페이로드 (result 하위)
+public record OverviewPayload(
+        String summary,
+        MetricsPayload metrics,
+        @JsonProperty("comment_analysis") CommentAnalysisPayload commentAnalysis,
+        @JsonProperty("overview_summary") ReportSummary overviewSummary
+) {
+
+    // 영상 수치 지표
+    public record MetricsPayload(
+            Long view,
+            @JsonProperty("view_channel_avg")    Double viewChannelAvg,
+            @JsonProperty("like_count")          Long likeCount,
+            @JsonProperty("like_channel_avg")    Double likeChannelAvg,
+            @JsonProperty("comment_count")       Long commentCount,
+            @JsonProperty("comment_channel_avg") Double commentChannelAvg,
+            Integer concept,
+            Integer seo,
+            Double revisit
+    ) {}
+
+    // 댓글 반응 분석
+    public record CommentAnalysisPayload(
+            @JsonProperty("total_comment_count")     Long totalCommentCount,
+            @JsonProperty("positive_count")          Long positiveCount,
+            @JsonProperty("negative_count")          Long negativeCount,
+            @JsonProperty("neutral_count")           Long neutralCount,
+            @JsonProperty("advice_count")            Long adviceCount,
+            @JsonProperty("positive_pct")            Integer positivePct,
+            @JsonProperty("negative_pct")            Integer negativePct,
+            @JsonProperty("neutral_pct")             Integer neutralPct,
+            @JsonProperty("advice_pct")              Integer advicePct,
+            @JsonProperty("representative_comments") List<RepresentativeComment> representativeComments,
+            @JsonProperty("category_summaries")      CategorySummaries categorySummaries
+    ) {}
+
+    // 카테고리별 대표 댓글
+    public record RepresentativeComment(
+            String category,
+            String content,
+            String author,
+            @JsonProperty("published_at") String publishedAt,
+            @JsonProperty("like_count")   Long likeCount
+    ) {}
+
+    // 카테고리별 댓글 한줄 요약
+    public record CategorySummaries(
+            String positive,
+            String negative,
+            String neutral,
+            String advice
+    ) {}
+}

@@ -1,16 +1,25 @@
 package channeling.be.global.infrastructure.kafka;
 
+import channeling.be.domain.comment.domain.Comment;
+import channeling.be.domain.comment.domain.CommentType;
+import channeling.be.domain.comment.domain.repository.CommentRepository;
 import channeling.be.domain.report.domain.repository.ReportRepository;
 import channeling.be.domain.task.domain.Task;
 import channeling.be.domain.task.domain.repository.TaskRepository;
-import channeling.be.global.infrastructure.kafka.dto.ReportResultMessage;
+import channeling.be.global.infrastructure.kafka.dto.consumer.OverviewPayload;
+import channeling.be.global.infrastructure.kafka.dto.consumer.ReportResultMessage;
 import channeling.be.global.infrastructure.redis.RedisPublishEvent;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -21,6 +30,9 @@ public class ReportResultKafkaConsumer {
     private static final String STEP_ANALYSIS = "analysis";
 
     private final TaskRepository taskRepository;
+    private final ReportRepository reportRepository;
+    private final CommentRepository commentRepository;
+    private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -31,25 +43,21 @@ public class ReportResultKafkaConsumer {
     )
     public void consume(ReportResultMessage message) {
 
-
         log.info("리포트 결과 수신 - taskId: {}, reportId: {}, step: {}, success: {}",
-                message.getTaskId(), message.getReportId(), message.getStep(), message.isSuccess());
+                message.taskId(), message.reportId(), message.step(), message.success());
 
-        Task task = taskRepository.findByIdFetchWithReportAndMember(message.getTaskId())
+        Task task = taskRepository.findByIdFetchWithReportAndMember(message.taskId())
                 .orElseGet(() -> {
-                    log.error("Task를 찾을 수 없음 - taskId: {}", message.getTaskId());
+                    log.error("Task를 찾을 수 없음 - taskId: {}", message.taskId());
                     return null;
                 });
 
         if (task == null) return;
 
         Long userId = task.getReport().getVideo().getChannel().getMember().getId();
-        String step = message.getStep();
+        String step = message.step();
 
-        log.info("페이로드 확인 - step: {}, overview: {}, analysis: {}",
-                step, message.getOverview(), message.getAnalysis());
-
-        if (message.isSuccess()) {
+        if (message.success()) {
             handleSuccess(message, task, step, userId);
         } else {
             handleFailure(task.getId(), step, userId);
@@ -57,19 +65,58 @@ public class ReportResultKafkaConsumer {
     }
 
     private void handleSuccess(ReportResultMessage message, Task task, String step, Long userId) {
-//        switch (step) {
-//            case STEP_OVERVIEW -> {
-//                taskRepository.completeOverviewStatus(task.getId());
-//                task.getReport().updateOverview(message.getOverview());
-//            }
-//            case STEP_ANALYSIS -> {
-//                taskRepository.completeAnalysisStatus(task.getId());
-//                task.getReport().updateAnalysis(message.getAnalysis());
-//            }
-//            default -> log.warn("알 수 없는 step - taskId: {}, step: {}", task.getId(), step);
-//        }
-
+        try {
+            switch (step) {
+                case STEP_OVERVIEW -> handleOverviewSuccess(message, task);
+//                case STEP_ANALYSIS -> handleAnalysisSuccess(message, task);
+                default -> log.warn("알 수 없는 step - taskId: {}, step: {}", task.getId(), step);
+            }
+        } catch (Exception e) {
+            log.error("결과 저장 실패 - taskId: {}, step: {}", task.getId(), step, e);
+        }
         eventPublisher.publishEvent(new RedisPublishEvent(userId, step, true));
+    }
+
+    private void handleOverviewSuccess(ReportResultMessage message, Task task) throws Exception {
+        OverviewPayload result = objectMapper.treeToValue(message.result(), OverviewPayload.class);
+        OverviewPayload.MetricsPayload m = result.metrics();
+        OverviewPayload.CommentAnalysisPayload ca = result.commentAnalysis();
+
+        String overviewSummaryJson = result.overviewSummary() != null
+                ? result.overviewSummary().toJson() : null;
+        String commentAnalysisJson = ca.categorySummaries() != null
+                ? objectMapper.writeValueAsString(ca.categorySummaries()) : null;
+
+        task.getReport().updateOverview(
+                result.summary(),
+                m.view(), m.viewChannelAvg(),
+                m.likeCount(), m.likeChannelAvg(),
+                m.commentCount(), m.commentChannelAvg(),
+                m.concept(), m.seo(),
+                m.revisit() != null ? m.revisit().intValue() : null,
+                ca.totalCommentCount(),
+                ca.positiveCount(), ca.negativeCount(),
+                ca.neutralCount(), ca.adviceCount(),
+                ca.positivePct(), ca.negativePct(),
+                ca.neutralPct(), ca.advicePct(),
+                commentAnalysisJson, overviewSummaryJson
+        );
+
+        if (ca.representativeComments() != null) {
+            List<Comment> comments = ca.representativeComments().stream()
+                    .map(rc -> Comment.builder()
+                            .report(task.getReport())
+                            .commentType(mapCategory(rc.category()))
+                            .content(rc.content())
+                            .author(rc.author())
+                            .likeCount(rc.likeCount())
+                            .representative(true)
+                            .build())
+                    .collect(Collectors.toList());
+            commentRepository.saveAll(comments);
+        }
+
+        taskRepository.completeOverviewStatus(task.getId());
     }
 
     private void handleFailure(Long taskId, String step, Long userId) {
@@ -80,5 +127,18 @@ public class ReportResultKafkaConsumer {
         }
 
         eventPublisher.publishEvent(new RedisPublishEvent(userId, step, false));
+    }
+
+    private CommentType mapCategory(String category) {
+        return switch (category.toLowerCase()) {
+            case "positive" -> CommentType.POSITIVE;
+            case "negative" -> CommentType.NEGATIVE;
+            case "neutral"  -> CommentType.NEUTRAL;
+            case "advice"   -> CommentType.ADVICE_OPINION;
+            default -> {
+                log.warn("알 수 없는 댓글 카테고리: {}", category);
+                yield CommentType.NEUTRAL;
+            }
+        };
     }
 }

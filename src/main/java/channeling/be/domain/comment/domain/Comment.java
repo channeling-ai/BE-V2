@@ -21,9 +21,18 @@ public class Comment extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    CommentType commentType; // 댓글 종류
+    CommentType commentType;
 
     @Column(nullable = false, columnDefinition = "TEXT")
-    String content; // 댓글 내용
+    String content;
 
+    @Column
+    private String author;
+
+    @Column
+    private Long likeCount;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean representative = false;
 }

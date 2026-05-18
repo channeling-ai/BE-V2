@@ -20,67 +20,122 @@ public class Report extends BaseEntity {
     private Video video;
 
     @Column
-    private String title; // 영상 제목
+    private String title;
 
     @Column
-    private Long view; // 조회수
+    private Long view;
 
     @Column
-    private Double viewTopicAvg; // 동일 주제 평균 조회수
+    private Double viewChannelAvg;
 
     @Column
-    private Double viewChannelAvg; // 체널 평균 조회수
+    private Long likeCount;
 
     @Column
-    private Long likeCount; // 좋아요 수
+    private Double likeChannelAvg;
 
     @Column
-    private Double likeTopicAvg; // 동일 주제 평균 좋아요 수
+    private Long comment;
 
     @Column
-    private Double likeChannelAvg; // 채널 평균 좋아요 수
+    private Double commentChannelAvg;
 
     @Column
-    private Long comment; // 댓글 수
+    private Integer concept;
 
     @Column
-    private Double commentTopicAvg; // 동일 주제 평균 댓글 수
+    private Integer seo;
 
     @Column
-    private Double commentChannelAvg; // 채널 평균 좋아요 수
-
-    @Column
-    private Integer concept; //컨셉 일관성
-
-    @Column
-    private Integer seo; // seo 구성
-
-    @Column
-    private Integer revisit; // 재방문률
+    private Integer revisit;
 
     @Column(columnDefinition = "TEXT")
-    private String summary; // 요약본
+    private String summary;
 
     @Column
-    private Long neutralComment; // 중립 댓글 수
+    private Long totalCommentCount;
 
     @Column
-    private Long adviceComment; // 조언 댓글 수
+    private Long neutralComment;
 
     @Column
-    private Long positiveComment; // 긍정 댓글 수
+    private Long adviceComment;
 
     @Column
-    private Long negativeComment; // 부정 댓글 수
+    private Long positiveComment;
+
+    @Column
+    private Long negativeComment;
+
+    @Column
+    private Integer positivePct;
+
+    @Column
+    private Integer negativePct;
+
+    @Column
+    private Integer neutralPct;
+
+    @Column
+    private Integer advicePct;
 
     @Column(columnDefinition = "TEXT")
-    private String leaveAnalyze; // 시청자 이탈 분석
+    private String commentAnalysis;
 
     @Column(columnDefinition = "TEXT")
-    private String optimization; // 알고리즘 최적화
+    private String leaveAnalyze;
 
-    @Column(length = 1000)
-    private String updateSummary; // 업데이트 요약
+    @Column(columnDefinition = "TEXT")
+    private String optimization;
 
+    @Column(columnDefinition = "TEXT")
+    private String overviewSummary;
 
+    @Column(columnDefinition = "TEXT")
+    private String retentionSummary;
+
+    @Column(columnDefinition = "TEXT")
+    private String seoSummary;
+
+    public void updateOverview(String summary,
+                               Long view, Double viewChannelAvg,
+                               Long likeCount, Double likeChannelAvg,
+                               Long commentCount, Double commentChannelAvg,
+                               Integer concept, Integer seo, Integer revisit,
+                               Long totalCommentCount,
+                               Long positiveComment, Long negativeComment,
+                               Long neutralComment, Long adviceComment,
+                               Integer positivePct, Integer negativePct,
+                               Integer neutralPct, Integer advicePct,
+                               String commentAnalysis, String overviewSummary) {
+        this.summary = summary;
+        this.view = view;
+        this.viewChannelAvg = viewChannelAvg;
+        this.likeCount = likeCount;
+        this.likeChannelAvg = likeChannelAvg;
+        this.comment = commentCount;
+        this.commentChannelAvg = commentChannelAvg;
+        this.concept = concept;
+        this.seo = seo;
+        this.revisit = revisit;
+        this.totalCommentCount = totalCommentCount;
+        this.positiveComment = positiveComment;
+        this.negativeComment = negativeComment;
+        this.neutralComment = neutralComment;
+        this.adviceComment = adviceComment;
+        this.positivePct = positivePct;
+        this.negativePct = negativePct;
+        this.neutralPct = neutralPct;
+        this.advicePct = advicePct;
+        this.commentAnalysis = commentAnalysis;
+        this.overviewSummary = overviewSummary;
+    }
+
+    public void updateAnalysis(String leaveAnalyze, String optimization,
+                               String retentionSummary, String seoSummary) {
+        this.leaveAnalyze = leaveAnalyze;
+        this.optimization = optimization;
+        this.retentionSummary = retentionSummary;
+        this.seoSummary = seoSummary;
+    }
 }

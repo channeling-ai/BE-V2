@@ -33,27 +33,27 @@ public class ReportConverter {
     public static ReportResDto.OverviewReport toOverview(Report report) {
         return new ReportResDto.OverviewReport(
                 report.getId(),
-                // 개요 - 영상평가
                 report.getView(),
-                report.getViewTopicAvg(),
                 report.getViewChannelAvg(),
                 report.getLikeCount(),
-                report.getLikeTopicAvg(),
                 report.getLikeChannelAvg(),
                 report.getComment(),
-                report.getCommentTopicAvg(),
                 report.getCommentChannelAvg(),
                 report.getConcept(),
                 report.getSeo(),
                 report.getRevisit(),
-                // 개요 - 요약 및 댓글
                 report.getSummary(),
+                report.getTotalCommentCount(),
                 report.getNeutralComment(),
                 report.getAdviceComment(),
                 report.getPositiveComment(),
                 report.getNegativeComment(),
-                // 업데이트 요약
-                report.getUpdateSummary()
+                report.getPositivePct(),
+                report.getNegativePct(),
+                report.getNeutralPct(),
+                report.getAdvicePct(),
+                report.getCommentAnalysis(),
+                report.getOverviewSummary()
         );
     }
 
@@ -61,7 +61,9 @@ public class ReportConverter {
         return new ReportResDto.AnalysisReport(
                 report.getId(),
                 report.getLeaveAnalyze(),
-                report.getOptimization()
+                report.getOptimization(),
+                report.getRetentionSummary(),
+                report.getSeoSummary()
         );
     }
 }

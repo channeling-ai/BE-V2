@@ -1,7 +1,7 @@
 package channeling.be.global.config;
 
 import channeling.be.global.infrastructure.kafka.ReportResultRecoveryHandler;
-import channeling.be.global.infrastructure.kafka.dto.ReportResultMessage;
+import channeling.be.global.infrastructure.kafka.dto.consumer.ReportResultMessage;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.beans.factory.annotation.Value;
