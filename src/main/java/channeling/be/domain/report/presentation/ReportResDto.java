@@ -74,15 +74,15 @@ public class ReportResDto {
         @Schema(description = "개요-댓글반응-부정댓글수")
         Long negativeComment,
         @Schema(description = "긍정 비율")
-        Double positivePct,
+        Double positiveCommentPercent,
         @Schema(description = "부정 비율")
-        Double negativePct,
+        Double negativeCommentPercent,
         @Schema(description = "중립 비율")
-        Double neutralPct,
+        Double neutralCommentPercent,
         @Schema(description = "조언 비율")
-        Double advicePct,
+        Double adviceCommentPercent,
         @Schema(description = "카테고리별 댓글 요약 JSON")
-        String commentAnalysis,
+        String commentSummary,
         @Schema(description = "overview 요약 JSON")
         String overviewSummary
     ) {}

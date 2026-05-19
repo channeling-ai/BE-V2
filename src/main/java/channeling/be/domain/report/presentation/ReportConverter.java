@@ -48,11 +48,11 @@ public class ReportConverter {
                 report.getAdviceComment(),
                 report.getPositiveComment(),
                 report.getNegativeComment(),
-                report.getPositivePct(),
-                report.getNegativePct(),
-                report.getNeutralPct(),
-                report.getAdvicePct(),
-                report.getCommentAnalysis(),
+                report.getPositiveCommentPercent(),
+                report.getNegativeCommentPercent(),
+                report.getNeutralCommentPercent(),
+                report.getAdviceCommentPercent(),
+                report.getCommentSummary(),
                 report.getOverviewSummary()
         );
     }

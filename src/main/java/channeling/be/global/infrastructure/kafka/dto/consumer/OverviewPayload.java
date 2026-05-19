@@ -9,7 +9,8 @@ public record OverviewPayload(
         List<SummaryItem> summary,
         MetricsPayload metrics,
         @JsonProperty("comment_analysis") CommentAnalysisPayload commentAnalysis,
-        @JsonProperty("overview_summary") ReportSummary overviewSummary
+        @JsonProperty("overview_summary") ReportSummary overviewSummary,
+        @JsonProperty("seo_summary")      ReportSummary seoSummary
 ) {
 
     // 영상 수치 지표

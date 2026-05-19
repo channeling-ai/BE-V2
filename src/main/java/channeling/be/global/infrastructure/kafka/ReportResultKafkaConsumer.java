@@ -84,8 +84,10 @@ public class ReportResultKafkaConsumer {
 
         String overviewSummaryJson = result.overviewSummary() != null
                 ? result.overviewSummary().toJson() : null;
-        String commentAnalysisJson = ca.categorySummaries() != null
-                ? objectMapper.writeValueAsString(ca.categorySummaries()) : null;
+        String seoSummaryJson = result.seoSummary() != null
+                ? result.seoSummary().toJson() : null;
+        String commentSummaryJson = ca.representativeComments() != null
+                ? objectMapper.writeValueAsString(ca.representativeComments()) : null;
 
         String summaryJson = result.summary() != null
                 ? objectMapper.writeValueAsString(result.summary()) : null;
@@ -102,7 +104,7 @@ public class ReportResultKafkaConsumer {
                 ca.neutralCount(), ca.adviceCount(),
                 ca.positivePct(), ca.negativePct(),
                 ca.neutralPct(), ca.advicePct(),
-                commentAnalysisJson, overviewSummaryJson
+                commentSummaryJson, overviewSummaryJson, seoSummaryJson
         );
 
         if (ca.representativeComments() != null) {

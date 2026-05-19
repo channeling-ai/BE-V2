@@ -4,6 +4,8 @@ import channeling.be.domain.common.BaseEntity;
 import channeling.be.domain.video.domain.Video;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -49,7 +51,8 @@ public class Report extends BaseEntity {
     @Column
     private Integer revisit;
 
-    @Column(columnDefinition = "TEXT")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
     private String summary;
 
     @Column
@@ -68,19 +71,20 @@ public class Report extends BaseEntity {
     private Long negativeComment;
 
     @Column
-    private Double positivePct;
+    private Double positiveCommentPercent;
 
     @Column
-    private Double negativePct;
+    private Double negativeCommentPercent;
 
     @Column
-    private Double neutralPct;
+    private Double neutralCommentPercent;
 
     @Column
-    private Double advicePct;
+    private Double adviceCommentPercent;
 
-    @Column(columnDefinition = "TEXT")
-    private String commentAnalysis;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String commentSummary;
 
     @Column(columnDefinition = "TEXT")
     private String leaveAnalyze;
@@ -88,13 +92,16 @@ public class Report extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String optimization;
 
-    @Column(columnDefinition = "TEXT")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
     private String overviewSummary;
 
-    @Column(columnDefinition = "TEXT")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
     private String retentionSummary;
 
-    @Column(columnDefinition = "TEXT")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
     private String seoSummary;
 
     public void updateOverview(String summary,
@@ -105,9 +112,10 @@ public class Report extends BaseEntity {
                                Long totalCommentCount,
                                Long positiveComment, Long negativeComment,
                                Long neutralComment, Long adviceComment,
-                               Double positivePct, Double negativePct,
-                               Double neutralPct, Double advicePct,
-                               String commentAnalysis, String overviewSummary) {
+                               Double positiveCommentPercent, Double negativeCommentPercent,
+                               Double neutralCommentPercent, Double adviceCommentPercent,
+                               String commentSummary, String overviewSummary,
+                               String seoSummary) {
         this.summary = summary;
         this.view = view;
         this.viewChannelAvg = viewChannelAvg;
@@ -123,12 +131,13 @@ public class Report extends BaseEntity {
         this.negativeComment = negativeComment;
         this.neutralComment = neutralComment;
         this.adviceComment = adviceComment;
-        this.positivePct = positivePct;
-        this.negativePct = negativePct;
-        this.neutralPct = neutralPct;
-        this.advicePct = advicePct;
-        this.commentAnalysis = commentAnalysis;
+        this.positiveCommentPercent = positiveCommentPercent;
+        this.negativeCommentPercent = negativeCommentPercent;
+        this.neutralCommentPercent = neutralCommentPercent;
+        this.adviceCommentPercent = adviceCommentPercent;
+        this.commentSummary = commentSummary;
         this.overviewSummary = overviewSummary;
+        if (seoSummary != null) this.seoSummary = seoSummary;
     }
 
     public void updateAnalysis(String leaveAnalyze, String optimization,
