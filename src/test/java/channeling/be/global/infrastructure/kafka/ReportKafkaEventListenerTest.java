@@ -52,10 +52,22 @@ class ReportKafkaEventListenerTest {
         lenient().when(analysisTopic.name()).thenReturn("analysis-topic-v2");
     }
 
+    private ReportKafkaEvent buildEvent(Long taskId, Long reportId, String startDate, String endDate, Long previousReportId) {
+        return ReportKafkaEvent.builder()
+                .taskId(taskId)
+                .reportId(reportId)
+                .googleAccessToken("token")
+                .userId(99L)
+                .startDate(startDate)
+                .endDate(endDate)
+                .previousReportId(previousReportId)
+                .build();
+    }
+
     @Test
     @DisplayName("이벤트 수신 시 overview/analysis 두 메시지를 Kafka로 발행한다")
     void handleReportKafkaEvent_sendsBothMessages() {
-        ReportKafkaEvent event = new ReportKafkaEvent(10L, 1L, "token", 99L, "2024-01-01", "2024-01-31", null);
+        ReportKafkaEvent event = buildEvent(10L, 1L, "2024-01-01", "2024-01-31", null);
 
         KafkaOperations<String, Object> ops = mock(KafkaOperations.class);
         given(kafkaTemplate.executeInTransaction(any(KafkaOperations.OperationsCallback.class))).willAnswer(inv -> {
@@ -74,7 +86,7 @@ class ReportKafkaEventListenerTest {
     @Test
     @DisplayName("메시지에 startDate, endDate, previousReportId가 포함된다")
     void handleReportKafkaEvent_messageContainsDateFields() {
-        ReportKafkaEvent event = new ReportKafkaEvent(10L, 1L, "token", 99L, "2024-01-01", "2024-01-31", 5L);
+        ReportKafkaEvent event = buildEvent(10L, 1L, "2024-01-01", "2024-01-31", 5L);
 
         KafkaOperations<String, Object> ops = mock(KafkaOperations.class);
         given(kafkaTemplate.executeInTransaction(any(KafkaOperations.OperationsCallback.class))).willAnswer(inv -> {
@@ -82,10 +94,9 @@ class ReportKafkaEventListenerTest {
             return callback.doInOperations(ops);
         });
 
-        ArgumentCaptor<ReportKafkaMessage> captor = ArgumentCaptor.forClass(ReportKafkaMessage.class);
-
         listener.handleReportKafkaEvent(event);
 
+        ArgumentCaptor<ReportKafkaMessage> captor = ArgumentCaptor.forClass(ReportKafkaMessage.class);
         verify(ops, times(2)).send(any(String.class), captor.capture());
         ReportKafkaMessage overviewMsg = captor.getAllValues().get(0);
         assertThat(overviewMsg.startDate()).isEqualTo("2024-01-01");
@@ -97,7 +108,7 @@ class ReportKafkaEventListenerTest {
     @Test
     @DisplayName("Kafka 발행 실패 시 overview/analysis 모두 FAILED 처리된다")
     void handleReportKafkaEvent_kafkaFails_setsFailedStatus() {
-        ReportKafkaEvent event = new ReportKafkaEvent(10L, 1L, "token", 99L, null, null, null);
+        ReportKafkaEvent event = buildEvent(10L, 1L, null, null, null);
         given(kafkaTemplate.executeInTransaction(any(KafkaOperations.OperationsCallback.class))).willThrow(new RuntimeException("kafka down"));
 
         listener.handleReportKafkaEvent(event);
