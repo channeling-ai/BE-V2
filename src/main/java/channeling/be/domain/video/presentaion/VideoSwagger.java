@@ -1,6 +1,7 @@
 package channeling.be.domain.video.presentaion;
 
 import channeling.be.domain.member.domain.Member;
+import channeling.be.domain.report.presentation.ReportResDto;
 import channeling.be.response.exception.handler.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -15,6 +16,13 @@ public interface VideoSwagger {
             "응답 필드의 상세정보는 아래 [ Shemas - ReportVideoInfo ] 을 참고해주세요. (ctrl + f)")
     @GetMapping("/{video-id}")
     ApiResponse<VideoResDTO.ReportVideoInfo> getVideoInfo (
+            @Parameter(description = "요청 비디오 아이디", example = "1")
+            @PathVariable("video-id") Long videoId,
+            @Parameter(hidden = true) Member loginMember);
+
+    @Operation(summary = "리포트 리스트 조회", description = "특정 영상에 대한 리포트 목록을 조회합니다.")
+    @GetMapping("/{video-id}/reports")
+    ApiResponse<ReportResDto.ReportListRes> getReportList(
             @Parameter(description = "요청 비디오 아이디", example = "1")
             @PathVariable("video-id") Long videoId,
             @Parameter(hidden = true) Member loginMember);
