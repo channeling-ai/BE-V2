@@ -61,4 +61,15 @@ Page<Report> findByVideoChannelIdAndVideoVideoCategoryOrderByUpdatedAtDesc(
 
 	@Query("SELECT r FROM Report r WHERE r.video.channel.id = :channelId")
 	List<Report> findAllByChannelId(@Param("channelId") Long channelId);
+
+	@Query("""
+    SELECT r
+    FROM Report r
+    JOIN r.video v
+    JOIN v.channel c
+    JOIN c.member m
+    WHERE m.id = :memberId AND v.id = :videoId
+    ORDER BY r.createdAt DESC
+""")
+	List<Report> findAllByVideoAndMember(@Param("videoId") Long videoId, @Param("memberId") Long memberId);
 }

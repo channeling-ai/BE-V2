@@ -40,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @RequiredArgsConstructor
@@ -249,5 +250,18 @@ public class ReportServiceImpl implements ReportService {
         return task.getOverviewStatus() == TaskStatus.PENDING ||
                 task.getAnalysisStatus() == TaskStatus.PENDING ||
                 task.getIdeaStatus() == TaskStatus.PENDING;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ReportResDto.ReportListRes getReportListByVideo(Member member, Long videoId) {
+        if (!videoRepository.existsById(videoId)) {
+            throw new VideoHandler(ErrorStatus._VIDEO_NOT_FOUND);
+        }
+        videoRepository.findByIdWithMemberId(videoId, member.getId())
+                .orElseThrow(() -> new VideoHandler(ErrorStatus._VIDEO_NOT_MEMBER));
+
+        List<Report> reports = reportRepository.findAllByVideoAndMember(videoId, member.getId());
+        return ReportConverter.toReportListRes(reports);
     }
 }

@@ -66,4 +66,16 @@ public class ReportConverter {
                 report.getSeoSummary()
         );
     }
+
+    public static ReportResDto.ReportListRes toReportListRes(List<Report> reports) {
+        List<ReportResDto.ReportItem> items = reports.stream()
+                .map(r -> new ReportResDto.ReportItem(
+                        r.getId(),
+                        r.getCreatedAt(),
+                        r.getStartDate(),
+                        r.getEndDate()
+                ))
+                .toList();
+        return new ReportResDto.ReportListRes(items.size(), items);
+    }
 }

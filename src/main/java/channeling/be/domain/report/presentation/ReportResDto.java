@@ -4,6 +4,8 @@ import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.task.domain.TaskStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public class ReportResDto {
@@ -98,6 +100,18 @@ public class ReportResDto {
         String retentionSummary,
         @Schema(description = "seo 요약 JSON")
         String seoSummary
+    ) {}
+
+    public record ReportItem(
+        Long reportId,
+        LocalDateTime createdAt,
+        LocalDate startDate,
+        LocalDate endDate
+    ) {}
+
+    public record ReportListRes(
+        int totalReportCount,
+        List<ReportItem> reportList
     ) {}
 
 }
