@@ -25,18 +25,8 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 """)
     Optional<Report> findByReportAndMember(@Param("reportId") Long reportId, @Param("memberId") Long memberId);
 
-    @Query("""
-    SELECT r
-    FROM Report r
-    JOIN r.video v
-    JOIN v.channel c
-    JOIN c.member m
-    WHERE m.id = :memberId AND v.id = :videoId
-""")
-    Optional<Report> findByVideoAndMember(@Param("videoId") Long videoId, @Param("memberId") Long memberId);
 
-
-	Page<Report> findByVideoChannelIdAndVideoVideoCategoryOrderByUpdatedAtDesc(
+Page<Report> findByVideoChannelIdAndVideoVideoCategoryOrderByUpdatedAtDesc(
 		Long channelId,
 		VideoCategory category,
 		Pageable pageable

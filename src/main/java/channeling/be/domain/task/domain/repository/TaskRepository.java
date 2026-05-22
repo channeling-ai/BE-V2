@@ -56,4 +56,22 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     @Modifying
     @Query("UPDATE Task t SET t.analysisStatus = 'FAILED' WHERE t.id = :id")
     void failAnalysisStatus(@Param("id") Long id);
+
+    @Query("""
+    SELECT t
+    FROM Task t
+    JOIN t.report r
+    JOIN r.video v
+    JOIN v.channel c
+    JOIN c.member m
+    WHERE v.id = :videoId
+      AND m.id = :memberId
+      AND (t.overviewStatus = 'PENDING'
+           OR t.analysisStatus = 'PENDING'
+           OR t.ideaStatus = 'PENDING')
+""")
+    Optional<Task> findPendingByVideoAndMember(
+        @Param("videoId") Long videoId,
+        @Param("memberId") Long memberId
+    );
 }

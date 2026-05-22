@@ -148,6 +148,7 @@ public class ReportServiceImpl implements ReportService {
         // Redis를 이용한 중복 클릭(Race Condition) 방지 (5초 락)
         String lockKey = generateLockKey(member.getId(), videoId);
         checkRaceCondition(lockKey);
+        checkPendingByVideo(videoId, member.getId());
 
         try {
             // 이번달 멤버가 분석한 리포트 개수 조회
@@ -165,17 +166,7 @@ public class ReportServiceImpl implements ReportService {
             Video video = videoRepository.findByIdWithMemberId(videoId, member.getId())
                     .orElseThrow(() -> new VideoHandler(ErrorStatus._VIDEO_NOT_MEMBER));
 
-            // 멤버와 영상으로 기존에 분석했던 리포트가 존재하는 지 조회
-            Optional<Report> optionalReport = reportRepository.findByVideoAndMember(video.getId(), member.getId());
-
-            // 기존 리포트 ID 저장 (AI 비교 분석용)
-            Long previousReportId = optionalReport.map(Report::getId).orElse(null);
-
-            // 기존 리포트 존재 시 (1) 현재 생성 중 여부 확인 (2) 삭제
-            optionalReport.ifPresent(report -> {
-                checkPending(report);
-                reportDeleteService.deleteExistingReport(report, video, member, DeleteType.REPLACED);
-            });
+            Long previousReportId = null;
 
             // redis에서 구글 토큰 가져오기 -> 2분 보다 적으면 에러 반환
             Long ttl = redisUtil.getGoogleAccessTokenExpire(member.getId());
@@ -228,6 +219,15 @@ public class ReportServiceImpl implements ReportService {
     // lock key
     private String generateLockKey(Long memberId, Long videoId) {
         return "REPORT_CREATE_LOCK:" + memberId + ":" + videoId;
+    }
+
+    // 영상+멤버 기준으로 PENDING 태스크 존재 시 중복 요청 차단
+    private void checkPendingByVideo(Long videoId, Long memberId) {
+        taskRepository.findPendingByVideoAndMember(videoId, memberId)
+                .ifPresent(task -> {
+                    log.warn("리포트 생성 중복 요청 거절 - Video: {}", videoId);
+                    throw new ReportHandler(ErrorStatus._REPORT_ALREADY_GENERATING);
+                });
     }
 
     // 기존 리포트가 존재한다면, 현재 생성 중(PENDING)인지 확인
