@@ -34,24 +34,24 @@ public class ReportKafkaEventListener {
                 ops.send(analysisTopic.name(), buildMessage(event, ReportStep.ANALYSIS));
                 return null;
             });
-            log.info("Kafka 트랜잭션 메시지 발행 완료 - reportId: {}, taskId: {}", event.reportId(), event.taskId());
+            log.info("Kafka 트랜잭션 메시지 발행 완료 - reportId: {}, taskId: {}", event.getReportId(), event.getTaskId());
         } catch (Exception ex) {
-            log.error("Kafka 트랜잭션 발행 실패 - reportId: {}, taskId: {}", event.reportId(), event.taskId(), ex);
-            handleFailure(event.taskId(), ReportStep.OVERVIEW, event.userId());
-            handleFailure(event.taskId(), ReportStep.ANALYSIS, event.userId());
+            log.error("Kafka 트랜잭션 발행 실패 - reportId: {}, taskId: {}", event.getReportId(), event.getTaskId(), ex);
+            handleFailure(event.getTaskId(), ReportStep.OVERVIEW, event.getUserId());
+            handleFailure(event.getTaskId(), ReportStep.ANALYSIS, event.getUserId());
         }
     }
 
     private ReportKafkaMessage buildMessage(ReportKafkaEvent event, ReportStep step) {
         return new ReportKafkaMessage(
-                event.taskId(),
-                event.reportId(),
+                event.getTaskId(),
+                event.getReportId(),
                 step,
-                event.googleAccessToken(),
+                event.getGoogleAccessToken(),
                 true,
-                event.startDate(),
-                event.endDate(),
-                event.previousReportId()
+                event.getStartDate(),
+                event.getEndDate(),
+                event.getPreviousReportId()
         );
     }
 
