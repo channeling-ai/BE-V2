@@ -65,6 +65,7 @@ public class ReportResultKafkaConsumer {
     }
 
     private void handleSuccess(ReportResultMessage message, Task task, String step, Long userId) {
+        boolean saved = true;
         try {
             switch (step) {
                 case STEP_OVERVIEW -> handleOverviewSuccess(message, task);
@@ -73,8 +74,9 @@ public class ReportResultKafkaConsumer {
             }
         } catch (Exception e) {
             log.error("결과 저장 실패 - taskId: {}, step: {}", task.getId(), step, e);
+            saved = false;
         }
-        eventPublisher.publishEvent(new RedisPublishEvent(userId, step, true));
+        eventPublisher.publishEvent(new RedisPublishEvent(userId, step, saved));
     }
 
     private void handleOverviewSuccess(ReportResultMessage message, Task task) throws Exception {

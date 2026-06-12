@@ -135,8 +135,8 @@ public class Report extends BaseEntity {
         this.negativeCommentPercent = negativeCommentPercent;
         this.neutralCommentPercent = neutralCommentPercent;
         this.adviceCommentPercent = adviceCommentPercent;
-        this.commentSummary = commentSummary;
-        this.overviewSummary = overviewSummary;
+        if (commentSummary != null) this.commentSummary = commentSummary;
+        if (overviewSummary != null) this.overviewSummary = overviewSummary;
         if (seoSummary != null) this.seoSummary = seoSummary;
     }
 
