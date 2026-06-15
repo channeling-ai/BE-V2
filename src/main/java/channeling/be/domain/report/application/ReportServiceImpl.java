@@ -37,6 +37,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -148,63 +150,61 @@ public class ReportServiceImpl implements ReportService {
         // Redis를 이용한 중복 클릭(Race Condition) 방지 (5초 락)
         String lockKey = generateLockKey(member.getId(), videoId);
         checkRaceCondition(lockKey);
+        // 락 해제는 트랜잭션 커밋/롤백 완료 후 수행 — 커밋 전 해제로 인한 중복 생성 빈틈 방지
+        releaseLockAfterTransaction(lockKey);
 
-        try {
-            // 이번달 멤버가 분석한 리포트 개수 조회
-            if (!member.getPlan().equals(SubscriptionPlan.ADMIN)) {
-                long currentCount = this.countMonthlyReports(member);
-                member.checkReportCredit(currentCount);
-            }
-
-            // 요청 영상 존재 여부 확인
-            if (!videoRepository.existsById(videoId)) {
-                throw new VideoHandler(ErrorStatus._VIDEO_NOT_FOUND);
-            }
-
-            // 요청 영상의 주인인지 확인
-            Video video = videoRepository.findByIdWithMemberId(videoId, member.getId())
-                    .orElseThrow(() -> new VideoHandler(ErrorStatus._VIDEO_NOT_MEMBER));
-
-            // 직전(가장 최근) 리포트 조회 — 아직 생성 중(PENDING)이면 중복 요청 거절,
-            // 아니면 해당 리포트 ID를 AI 비교분석용 previousReportId로 사용
-            Report previousReport = reportRepository
-                    .findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(videoId, member.getId())
-                    .orElse(null);
-            if (previousReport != null) {
-                checkPending(previousReport);
-            }
-            Long previousReportId = previousReport != null ? previousReport.getId() : null;
-
-            // redis에서 구글 토큰 가져오기 -> 2분 보다 적으면 에러 반환
-            Long ttl = redisUtil.getGoogleAccessTokenExpire(member.getId());
-            log.info("리포트 분석 전, 구글 토큰 TTL (초): {}", ttl);
-            if (ttl <= 120) {
-                throw new ReportHandler(ErrorStatus._TOKEN_EXPIRED);
-            }
-            String googleAccessToken = redisUtil.getGoogleAccessToken(member.getId());
-
-            // Report, Task 생성 (DB 소유권 Spring)
-            Report report = reportRepository.save(Report.builder()
-                    .video(video)
-                    .startDate(startDate)
-                    .endDate(endDate)
-                    .build());
-            Task task = taskRepository.save(Task.builder()
-                    .report(report)
-                    .overviewStatus(TaskStatus.PENDING)
-                    .analysisStatus(TaskStatus.PENDING)
-                    .ideaStatus(TaskStatus.COMPLETED)
-                    .build());
-
-            // Kafka 메시지 발행 — 트랜잭션 커밋 후 전송
-            kafkaMessageProducer.sendReportMessagesAfterCommit(new ReportPublishCommand(
-                    task.getId(), report.getId(), googleAccessToken, member.getId(), startDate, endDate, previousReportId
-            ));
-
-            return new ReportResDto.createReport(report.getId(), video.getId());
-        } finally {
-            redisUtil.deleteData(lockKey);
+        // 이번달 멤버가 분석한 리포트 개수 조회
+        if (!member.getPlan().equals(SubscriptionPlan.ADMIN)) {
+            long currentCount = this.countMonthlyReports(member);
+            member.checkReportCredit(currentCount);
         }
+
+        // 요청 영상 존재 여부 확인
+        if (!videoRepository.existsById(videoId)) {
+            throw new VideoHandler(ErrorStatus._VIDEO_NOT_FOUND);
+        }
+
+        // 요청 영상의 주인인지 확인
+        Video video = videoRepository.findByIdWithMemberId(videoId, member.getId())
+                .orElseThrow(() -> new VideoHandler(ErrorStatus._VIDEO_NOT_MEMBER));
+
+        // 직전(가장 최근) 리포트 조회 — 아직 생성 중(PENDING)이면 중복 요청 거절,
+        // 아니면 해당 리포트 ID를 AI 비교분석용 previousReportId로 사용
+        Report previousReport = reportRepository
+                .findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(videoId, member.getId())
+                .orElse(null);
+        if (previousReport != null) {
+            checkPending(previousReport);
+        }
+        Long previousReportId = previousReport != null ? previousReport.getId() : null;
+
+        // redis에서 구글 토큰 가져오기 -> 2분 보다 적으면 에러 반환
+        Long ttl = redisUtil.getGoogleAccessTokenExpire(member.getId());
+        log.info("리포트 분석 전, 구글 토큰 TTL (초): {}", ttl);
+        if (ttl <= 120) {
+            throw new ReportHandler(ErrorStatus._TOKEN_EXPIRED);
+        }
+        String googleAccessToken = redisUtil.getGoogleAccessToken(member.getId());
+
+        // Report, Task 생성 (DB 소유권 Spring)
+        Report report = reportRepository.save(Report.builder()
+                .video(video)
+                .startDate(startDate)
+                .endDate(endDate)
+                .build());
+        Task task = taskRepository.save(Task.builder()
+                .report(report)
+                .overviewStatus(TaskStatus.PENDING)
+                .analysisStatus(TaskStatus.PENDING)
+                .ideaStatus(TaskStatus.COMPLETED)
+                .build());
+
+        // Kafka 메시지 발행 — 트랜잭션 커밋 후 전송
+        kafkaMessageProducer.sendReportMessagesAfterCommit(new ReportPublishCommand(
+                task.getId(), report.getId(), googleAccessToken, member.getId(), startDate, endDate, previousReportId
+        ));
+
+        return new ReportResDto.createReport(report.getId(), video.getId());
     }
 
     private Long countMonthlyReports(Member member) {
@@ -226,6 +226,20 @@ public class ReportServiceImpl implements ReportService {
     // lock key
     private String generateLockKey(Long memberId, Long videoId) {
         return "REPORT_CREATE_LOCK:" + memberId + ":" + videoId;
+    }
+
+    // 트랜잭션 커밋/롤백 완료 후 Redis 락 해제 (활성 트랜잭션이 없으면 즉시 해제)
+    private void releaseLockAfterTransaction(String lockKey) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    redisUtil.deleteData(lockKey);
+                }
+            });
+        } else {
+            redisUtil.deleteData(lockKey);
+        }
     }
 
     // 기존 리포트가 존재한다면, 현재 생성 중(PENDING)인지 확인
