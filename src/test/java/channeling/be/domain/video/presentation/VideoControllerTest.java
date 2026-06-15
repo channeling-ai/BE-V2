@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -74,16 +75,21 @@ class VideoControllerTest {
     void getReportList_success() throws Exception {
         ReportResDto.ReportListRes response = new ReportResDto.ReportListRes(
                 2,
+                1,
+                8,
+                false,
                 List.of(
                         new ReportResDto.ReportItem(1L, LocalDateTime.of(2026, 4, 1, 15, 30), LocalDate.of(2026, 3, 1), LocalDate.of(2026, 4, 1)),
                         new ReportResDto.ReportItem(2L, LocalDateTime.of(2026, 3, 1, 10, 0), LocalDate.of(2026, 2, 1), LocalDate.of(2026, 3, 1))
                 )
         );
-        given(reportService.getReportListByVideo(any(), eq(1L))).willReturn(response);
+        given(reportService.getReportListByVideo(any(), eq(1L), anyInt(), anyInt())).willReturn(response);
 
         mockMvc.perform(get("/videos/1/reports"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.totalReportCount").value(2))
+                .andExpect(jsonPath("$.result.page").value(1))
+                .andExpect(jsonPath("$.result.hasNext").value(false))
                 .andExpect(jsonPath("$.result.reportList[0].reportId").value(1))
                 .andExpect(jsonPath("$.result.reportList[0].startDate").value("2026-03-01"))
                 .andExpect(jsonPath("$.result.reportList[1].reportId").value(2));
@@ -92,8 +98,8 @@ class VideoControllerTest {
     @Test
     @DisplayName("리포트가 없는 영상은 totalReportCount 0, 빈 리스트를 반환한다")
     void getReportList_empty() throws Exception {
-        given(reportService.getReportListByVideo(any(), eq(1L)))
-                .willReturn(new ReportResDto.ReportListRes(0, List.of()));
+        given(reportService.getReportListByVideo(any(), eq(1L), anyInt(), anyInt()))
+                .willReturn(new ReportResDto.ReportListRes(0, 1, 8, false, List.of()));
 
         mockMvc.perform(get("/videos/1/reports"))
                 .andExpect(status().isOk())

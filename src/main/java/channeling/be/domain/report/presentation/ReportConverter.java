@@ -3,7 +3,9 @@ package channeling.be.domain.report.presentation;
 import channeling.be.domain.comment.domain.Comment;
 import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.report.domain.Report;
+import channeling.be.domain.report.domain.repository.ReportRepository;
 import channeling.be.domain.task.domain.Task;
+import org.springframework.data.domain.Page;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -67,15 +69,22 @@ public class ReportConverter {
         );
     }
 
-    public static ReportResDto.ReportListRes toReportListRes(List<Report> reports) {
-        List<ReportResDto.ReportItem> items = reports.stream()
+    public static ReportResDto.ReportListRes toReportListRes(
+            Page<ReportRepository.ReportListItem> reportPage, int page, int size) {
+        List<ReportResDto.ReportItem> items = reportPage.getContent().stream()
                 .map(r -> new ReportResDto.ReportItem(
-                        r.getId(),
+                        r.getReportId(),
                         r.getCreatedAt(),
                         r.getStartDate(),
                         r.getEndDate()
                 ))
                 .toList();
-        return new ReportResDto.ReportListRes(items.size(), items);
+        return new ReportResDto.ReportListRes(
+                reportPage.getTotalElements(),
+                page,
+                size,
+                reportPage.hasNext(),
+                items
+        );
     }
 }

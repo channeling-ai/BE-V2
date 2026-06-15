@@ -34,5 +34,5 @@ public interface ReportService {
 
 	ReportResDto.deleteReport deleteReport(Member member, Long reportId);
 
-	ReportResDto.ReportListRes getReportListByVideo(Member member, Long videoId);
+	ReportResDto.ReportListRes getReportListByVideo(Member member, Long videoId, int page, int size);
 }

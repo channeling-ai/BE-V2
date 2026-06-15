@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RequiredArgsConstructor
@@ -30,7 +31,9 @@ public class VideoController implements VideoSwagger {
     @GetMapping("/{video-id}/reports")
     public ApiResponse<ReportResDto.ReportListRes> getReportList(
             @PathVariable("video-id") Long videoId,
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "size", defaultValue = "8") int size,
             @LoginMember Member loginMember) {
-        return ApiResponse.onSuccess(reportService.getReportListByVideo(loginMember, videoId));
+        return ApiResponse.onSuccess(reportService.getReportListByVideo(loginMember, videoId, page, size));
     }
 }

@@ -114,7 +114,10 @@ public class ReportResDto {
     ) {}
 
     public record ReportListRes(
-        int totalReportCount,
+        long totalReportCount,
+        int page,
+        int size,
+        boolean hasNext,
         List<ReportItem> reportList
     ) {}
 

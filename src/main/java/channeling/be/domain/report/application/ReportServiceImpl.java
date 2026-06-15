@@ -40,7 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
 
 @RequiredArgsConstructor
@@ -149,7 +148,6 @@ public class ReportServiceImpl implements ReportService {
         // Redis를 이용한 중복 클릭(Race Condition) 방지 (5초 락)
         String lockKey = generateLockKey(member.getId(), videoId);
         checkRaceCondition(lockKey);
-        checkPendingByVideo(videoId, member.getId());
 
         try {
             // 이번달 멤버가 분석한 리포트 개수 조회
@@ -167,7 +165,15 @@ public class ReportServiceImpl implements ReportService {
             Video video = videoRepository.findByIdWithMemberId(videoId, member.getId())
                     .orElseThrow(() -> new VideoHandler(ErrorStatus._VIDEO_NOT_MEMBER));
 
-            Long previousReportId = null;
+            // 직전(가장 최근) 리포트 조회 — 아직 생성 중(PENDING)이면 중복 요청 거절,
+            // 아니면 해당 리포트 ID를 AI 비교분석용 previousReportId로 사용
+            Report previousReport = reportRepository
+                    .findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(videoId, member.getId())
+                    .orElse(null);
+            if (previousReport != null) {
+                checkPending(previousReport);
+            }
+            Long previousReportId = previousReport != null ? previousReport.getId() : null;
 
             // redis에서 구글 토큰 가져오기 -> 2분 보다 적으면 에러 반환
             Long ttl = redisUtil.getGoogleAccessTokenExpire(member.getId());
@@ -222,15 +228,6 @@ public class ReportServiceImpl implements ReportService {
         return "REPORT_CREATE_LOCK:" + memberId + ":" + videoId;
     }
 
-    // 영상+멤버 기준으로 PENDING 태스크 존재 시 중복 요청 차단
-    private void checkPendingByVideo(Long videoId, Long memberId) {
-        taskRepository.findPendingByVideoAndMember(videoId, memberId)
-                .ifPresent(task -> {
-                    log.warn("리포트 생성 중복 요청 거절 - Video: {}", videoId);
-                    throw new ReportHandler(ErrorStatus._REPORT_ALREADY_GENERATING);
-                });
-    }
-
     // 기존 리포트가 존재한다면, 현재 생성 중(PENDING)인지 확인
     private void checkPending(Report report) {
         Optional<Task> existingTaskOpt = taskRepository.findByReportId(report.getId());
@@ -254,14 +251,16 @@ public class ReportServiceImpl implements ReportService {
 
     @Override
     @Transactional(readOnly = true)
-    public ReportResDto.ReportListRes getReportListByVideo(Member member, Long videoId) {
+    public ReportResDto.ReportListRes getReportListByVideo(Member member, Long videoId, int page, int size) {
         if (!videoRepository.existsById(videoId)) {
             throw new VideoHandler(ErrorStatus._VIDEO_NOT_FOUND);
         }
         videoRepository.findByIdWithMemberId(videoId, member.getId())
                 .orElseThrow(() -> new VideoHandler(ErrorStatus._VIDEO_NOT_MEMBER));
 
-        List<Report> reports = reportRepository.findAllByVideoAndMember(videoId, member.getId());
-        return ReportConverter.toReportListRes(reports);
+        Pageable pageable = PageRequest.of(page - 1, size);
+        Page<ReportRepository.ReportListItem> reportPage =
+                reportRepository.findReportListByVideoAndMember(videoId, member.getId(), pageable);
+        return ReportConverter.toReportListRes(reportPage, page, size);
     }
 }
