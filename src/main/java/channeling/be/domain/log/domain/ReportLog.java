@@ -28,13 +28,10 @@ public class ReportLog {
 
     private String title; // 영상 제목
     private Long view; // 조회수
-    private Double viewTopicAvg; // 동일 주제 평균 조회수
     private Double viewChannelAvg; // 체널 평균 조회수
     private Long likeCount; // 좋아요 수
-    private Double likeTopicAvg; // 동일 주제 평균 좋아요 수
     private Double likeChannelAvg; // 채널 평균 좋아요 수
     private Long comment; // 댓글 수
-    private Double commentTopicAvg; // 동일 주제 평균 댓글 수
     private Double commentChannelAvg; // 채널 평균 좋아요 수
     private Integer concept; //컨셉 일관성
     private Integer seo; // seo 구성

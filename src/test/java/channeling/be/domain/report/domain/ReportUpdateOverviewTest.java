@@ -56,16 +56,24 @@ class ReportUpdateOverviewTest {
     @Test
     @DisplayName("seoSummary가 null이면 기존 값이 유지된다")
     void updateOverview_seoSummaryNull_keepExisting() {
-        // analysis 단계에서 먼저 seoSummary가 저장됐다고 가정
-        report.updateAnalysis(null, null, null, "{\"title\":\"existing-seo\"}");
-
+        // 먼저 overview로 seoSummary를 저장
         report.updateOverview(
                 null, null, null, null, null, null, null,
                 null, null, null, null,
                 null, null, null, null,
                 null, null, null, null,
                 null, null,
-                null  // seoSummary = null
+                "{\"title\":\"existing-seo\"}"
+        );
+
+        // 두 번째 호출에서 seoSummary = null → 기존 값 유지
+        report.updateOverview(
+                null, null, null, null, null, null, null,
+                null, null, null, null,
+                null, null, null, null,
+                null, null, null, null,
+                null, null,
+                null
         );
 
         assertThat(report.getSeoSummary()).isEqualTo("{\"title\":\"existing-seo\"}");
@@ -89,17 +97,16 @@ class ReportUpdateOverviewTest {
     @Test
     @DisplayName("updateAnalysis가 모든 분석 필드를 저장한다")
     void updateAnalysis_normalCase() {
-        report.updateAnalysis("이탈분석내용", "최적화내용", "{\"retention\":true}", "{\"seo\":true}");
+        report.updateAnalysis("이탈분석내용", "최적화내용", "{\"retention\":true}");
 
         assertThat(report.getLeaveAnalyze()).isEqualTo("이탈분석내용");
         assertThat(report.getOptimization()).isEqualTo("최적화내용");
         assertThat(report.getRetentionSummary()).isEqualTo("{\"retention\":true}");
-        assertThat(report.getSeoSummary()).isEqualTo("{\"seo\":true}");
     }
 
     @Test
-    @DisplayName("updateAnalysis의 seoSummary는 null도 저장된다 (overview 값 덮어씀)")
-    void updateAnalysis_seoSummaryNull_overwriteWithNull() {
+    @DisplayName("updateAnalysis는 seoSummary를 건드리지 않는다")
+    void updateAnalysis_doesNotTouchSeoSummary() {
         report.updateOverview(
                 null, null, null, null, null, null, null,
                 null, null, null, null,
@@ -109,8 +116,8 @@ class ReportUpdateOverviewTest {
                 "{\"title\":\"overview-seo\"}"
         );
 
-        report.updateAnalysis(null, null, null, null);
+        report.updateAnalysis(null, null, null);
 
-        assertThat(report.getSeoSummary()).isNull();
+        assertThat(report.getSeoSummary()).isEqualTo("{\"title\":\"overview-seo\"}");
     }
 }
