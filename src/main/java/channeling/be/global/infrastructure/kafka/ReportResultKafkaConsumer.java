@@ -3,15 +3,12 @@ package channeling.be.global.infrastructure.kafka;
 import channeling.be.domain.comment.domain.Comment;
 import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.comment.domain.repository.CommentRepository;
-import channeling.be.domain.report.domain.repository.ReportRepository;
 import channeling.be.domain.task.domain.Task;
 import channeling.be.domain.task.domain.repository.TaskRepository;
-import channeling.be.global.infrastructure.kafka.dto.AnalysisResultPayload;
-import channeling.be.global.infrastructure.kafka.dto.ViewerRetentionAnalysisPayload;
+import channeling.be.global.infrastructure.kafka.dto.consumer.AnalysisPayload;
 import channeling.be.global.infrastructure.kafka.dto.consumer.OverviewPayload;
 import channeling.be.global.infrastructure.kafka.dto.consumer.ReportResultMessage;
 import channeling.be.global.infrastructure.redis.RedisPublishEvent;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +31,6 @@ public class ReportResultKafkaConsumer {
     private static final String STEP_ANALYSIS = "analysis";
 
     private final TaskRepository taskRepository;
-    private final ReportRepository reportRepository;
     private final CommentRepository commentRepository;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
@@ -67,7 +63,7 @@ public class ReportResultKafkaConsumer {
         if (message.success()) {
             handleSuccess(message, task, step, userId);
         } else {
-            handleFailure(task.getId(), step, userId);
+            handleFailure(task.getId(), step, userId, task.getReport().getId());
         }
     }
 
@@ -75,28 +71,11 @@ public class ReportResultKafkaConsumer {
         try {
             switch (step) {
                 case STEP_OVERVIEW -> handleOverviewSuccess(message, task);
-                case STEP_ANALYSIS -> {
-                    taskRepository.completeAnalysisStatus(task.getId());
-                    AnalysisResultPayload result = message.result();
-                    ViewerRetentionAnalysisPayload retention = result.getViewerRetentionAnalysis();
-                        String retentionGraphJson = objectMapper.writeValueAsString(retention.getRetentionGraph());
-
-                        Map<String, Object> leaveMap = new LinkedHashMap<>();
-                        leaveMap.put("criticalSection", retention.getCriticalSection());
-                        leaveMap.put("causes", retention.getCauses());
-                        leaveMap.put("improvements", retention.getImprovements());
-                        leaveMap.put("expectedEffect", retention.getExpectedEffect());
-                        String leaveAnalyzeJson = objectMapper.writeValueAsString(leaveMap);
-
-                        String optimizationJson = objectMapper.writeValueAsString(result.getAlgorithmOptimization());
-
-                        task.getReport().updateAnalysis(leaveAnalyzeJson, optimizationJson, retentionGraphJson);
-
-                }
+                case STEP_ANALYSIS -> handleAnalysisSuccess(message, task);
                 default -> log.warn("알 수 없는 step - taskId: {}, step: {}", task.getId(), step);
             }
-        } catch (JsonProcessingException e) {
-            throw new RuntimeException("Analysis 결과 직렬화 실패", e);
+        } catch (Exception e) {
+            throw new RuntimeException("분석 결과 처리 실패", e);
         }
 
         log.info("분석 결과 저장 완료 - taskId: {}, step: {}", task.getId(), step);
@@ -128,7 +107,6 @@ public class ReportResultKafkaConsumer {
                 ? result.seoSummary().toJson() : null;
         String commentSummaryJson = ca.representativeComments() != null
                 ? objectMapper.writeValueAsString(ca.representativeComments()) : null;
-
         String summaryJson = result.summary() != null
                 ? objectMapper.writeValueAsString(result.summary()) : null;
 
@@ -164,6 +142,24 @@ public class ReportResultKafkaConsumer {
         taskRepository.completeOverviewStatus(task.getId());
     }
 
+
+    private void handleAnalysisSuccess(ReportResultMessage message, Task task) throws Exception {
+        taskRepository.completeAnalysisStatus(task.getId());
+        AnalysisPayload result = objectMapper.treeToValue(message.result(), AnalysisPayload.class);
+        AnalysisPayload.ViewerRetentionAnalysis retention = result.viewerRetentionAnalysis();
+        String retentionGraphJson = objectMapper.writeValueAsString(retention.retentionGraph());
+
+        Map<String, Object> leaveMap = new LinkedHashMap<>();
+        leaveMap.put("criticalSection", retention.criticalSection());
+        leaveMap.put("causes", retention.causes());
+        leaveMap.put("improvements", retention.improvements());
+        leaveMap.put("expectedEffect", retention.expectedEffect());
+        String leaveAnalyzeJson = objectMapper.writeValueAsString(leaveMap);
+
+        String optimizationJson = objectMapper.writeValueAsString(result.algorithmOptimization());
+
+        task.getReport().updateAnalysis(leaveAnalyzeJson, optimizationJson, retentionGraphJson);
+    }
 
     private CommentType mapCategory(String category) {
         return switch (category.toLowerCase()) {
