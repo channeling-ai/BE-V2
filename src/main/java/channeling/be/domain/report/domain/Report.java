@@ -4,7 +4,6 @@ import channeling.be.domain.common.BaseEntity;
 import channeling.be.domain.video.domain.Video;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -105,8 +104,8 @@ public class Report extends BaseEntity {
     @Column(columnDefinition = "jsonb")
     private String seoSummary;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
-    @ColumnTransformer(write = "?::jsonb")
     private String retentionGraph; // 시청 유지율 그래프 (10포인트 JSON 배열)
 
     public void updateAnalysis(String leaveAnalyze, String optimization, String retentionGraph) {
