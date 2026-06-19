@@ -20,9 +20,9 @@ public class ReportResultMessage {
     @JsonProperty("step")
     private String step;
 
-    private OverviewResultPayload overview;
+    private AnalysisResultPayload result;
 
-    private AnalysisResultPayload analysis;
+    private OverviewResultPayload overview;
 
     private CommentResultPayload comment;
 }
