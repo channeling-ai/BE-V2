@@ -1,7 +1,7 @@
 package channeling.be.global.config;
 
 import channeling.be.global.infrastructure.kafka.ReportResultRecoveryHandler;
-import channeling.be.global.infrastructure.kafka.dto.ReportResultMessage;
+import channeling.be.global.infrastructure.kafka.dto.consumer.ReportResultMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -15,7 +15,6 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
-import org.springframework.kafka.listener.RetryListener;
 import org.springframework.kafka.support.serializer.JsonDeserializer;
 import org.springframework.util.backoff.FixedBackOff;
 

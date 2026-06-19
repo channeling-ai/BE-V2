@@ -2,10 +2,10 @@ package channeling.be.domain.report.domain;
 
 import channeling.be.domain.common.BaseEntity;
 import channeling.be.domain.video.domain.Video;
-import channeling.be.global.infrastructure.kafka.dto.OverviewResultPayload;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.ColumnTransformer;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -22,70 +22,90 @@ public class Report extends BaseEntity {
     private Video video;
 
     @Column
-    private String title; // 영상 제목
+    private String title;
 
     @Column
-    private Long view; // 조회수
+    private Long view;
 
     @Column
-    private Double viewTopicAvg; // 동일 주제 평균 조회수
+    private Double viewChannelAvg;
 
     @Column
-    private Double viewChannelAvg; // 체널 평균 조회수
+    private Long likeCount;
 
     @Column
-    private Long likeCount; // 좋아요 수
+    private Double likeChannelAvg;
 
     @Column
-    private Double likeTopicAvg; // 동일 주제 평균 좋아요 수
+    private Long comment;
 
     @Column
-    private Double likeChannelAvg; // 채널 평균 좋아요 수
+    private Double commentChannelAvg;
 
     @Column
-    private Long comment; // 댓글 수
+    private Integer concept;
 
     @Column
-    private Double commentTopicAvg; // 동일 주제 평균 댓글 수
+    private Integer seo;
 
     @Column
-    private Double commentChannelAvg; // 채널 평균 좋아요 수
+    private Integer revisit;
 
-    @Column
-    private Integer concept; //컨셉 일관성
-
-    @Column
-    private Integer seo; // seo 구성
-
-    @Column
-    private Integer revisit; // 재방문률
-
-    @Column(columnDefinition = "TEXT")
-    private String summary; // 요약본
-
-    @Column
-    private Long neutralComment; // 중립 댓글 수
-
-    @Column
-    private Long adviceComment; // 조언 댓글 수
-
-    @Column
-    private Long positiveComment; // 긍정 댓글 수
-
-    @Column
-    private Long negativeComment; // 부정 댓글 수
-
-    @Column(columnDefinition = "TEXT")
-    private String leaveAnalyze; // 시청자 이탈 분석
-
-    @Column(columnDefinition = "TEXT")
-    private String optimization; // 알고리즘 최적화
-
-    @Column(length = 1000)
-    private String updateSummary; // 업데이트 요약
-
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
-    @ColumnTransformer(write = "?::jsonb")
+    private String summary;
+
+    @Column
+    private Long totalCommentCount;
+
+    @Column
+    private Long neutralComment;
+
+    @Column
+    private Long adviceComment;
+
+    @Column
+    private Long positiveComment;
+
+    @Column
+    private Long negativeComment;
+
+    @Column
+    private Double positiveCommentPercent;
+
+    @Column
+    private Double negativeCommentPercent;
+
+    @Column
+    private Double neutralCommentPercent;
+
+    @Column
+    private Double adviceCommentPercent;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String commentSummary;
+
+    @Column(columnDefinition = "TEXT")
+    private String leaveAnalyze;
+
+    @Column(columnDefinition = "TEXT")
+    private String optimization;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String overviewSummary;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String retentionSummary;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String seoSummary;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
     private String retentionGraph; // 시청 유지율 그래프 (10포인트 JSON 배열)
 
     public void updateAnalysis(String leaveAnalyze, String optimization, String retentionGraph) {
@@ -94,23 +114,39 @@ public class Report extends BaseEntity {
         this.retentionGraph = retentionGraph;
     }
 
-    public void updateOverview(OverviewResultPayload payload) {
-        this.view = payload.getView();
-        this.viewTopicAvg = payload.getViewTopicAvg();
-        this.viewChannelAvg = payload.getViewChannelAvg();
-        this.likeCount = payload.getLikeCount();
-        this.likeTopicAvg = payload.getLikeTopicAvg();
-        this.likeChannelAvg = payload.getLikeChannelAvg();
-        this.comment = payload.getCommentCount();
-        this.commentTopicAvg = payload.getCommentTopicAvg();
-        this.commentChannelAvg = payload.getCommentChannelAvg();
-        this.concept = payload.getConcept();
-        this.seo = payload.getSeo();
-        this.revisit = payload.getRevisit();
-        this.summary = payload.getSummary();
-        this.neutralComment = payload.getNeutralComment();
-        this.adviceComment = payload.getAdviceComment();
-        this.positiveComment = payload.getPositiveComment();
-        this.negativeComment = payload.getNegativeComment();
+    public void updateOverview(String summary,
+                               Long view, Double viewChannelAvg,
+                               Long likeCount, Double likeChannelAvg,
+                               Long commentCount, Double commentChannelAvg,
+                               Integer concept, Integer seo, Integer revisit,
+                               Long totalCommentCount,
+                               Long positiveComment, Long negativeComment,
+                               Long neutralComment, Long adviceComment,
+                               Double positiveCommentPercent, Double negativeCommentPercent,
+                               Double neutralCommentPercent, Double adviceCommentPercent,
+                               String commentSummary, String overviewSummary,
+                               String seoSummary) {
+        this.summary = summary;
+        this.view = view;
+        this.viewChannelAvg = viewChannelAvg;
+        this.likeCount = likeCount;
+        this.likeChannelAvg = likeChannelAvg;
+        this.comment = commentCount;
+        this.commentChannelAvg = commentChannelAvg;
+        this.concept = concept;
+        this.seo = seo;
+        this.revisit = revisit;
+        this.totalCommentCount = totalCommentCount;
+        this.positiveComment = positiveComment;
+        this.negativeComment = negativeComment;
+        this.neutralComment = neutralComment;
+        this.adviceComment = adviceComment;
+        this.positiveCommentPercent = positiveCommentPercent;
+        this.negativeCommentPercent = negativeCommentPercent;
+        this.neutralCommentPercent = neutralCommentPercent;
+        this.adviceCommentPercent = adviceCommentPercent;
+        if (commentSummary != null) this.commentSummary = commentSummary;
+        if (overviewSummary != null) this.overviewSummary = overviewSummary;
+        if (seoSummary != null) this.seoSummary = seoSummary;
     }
 }

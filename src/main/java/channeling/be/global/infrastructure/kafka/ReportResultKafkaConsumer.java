@@ -1,13 +1,14 @@
 package channeling.be.global.infrastructure.kafka;
 
+import channeling.be.domain.comment.domain.Comment;
+import channeling.be.domain.comment.domain.CommentType;
+import channeling.be.domain.comment.domain.repository.CommentRepository;
 import channeling.be.domain.task.domain.Task;
 import channeling.be.domain.task.domain.repository.TaskRepository;
-import channeling.be.global.infrastructure.kafka.dto.AlgorithmOptimizationPayload;
-import channeling.be.global.infrastructure.kafka.dto.AnalysisResultPayload;
-import channeling.be.global.infrastructure.kafka.dto.ReportResultMessage;
-import channeling.be.global.infrastructure.kafka.dto.ViewerRetentionAnalysisPayload;
+import channeling.be.global.infrastructure.kafka.dto.consumer.AnalysisPayload;
+import channeling.be.global.infrastructure.kafka.dto.consumer.OverviewPayload;
+import channeling.be.global.infrastructure.kafka.dto.consumer.ReportResultMessage;
 import channeling.be.global.infrastructure.redis.RedisPublishEvent;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -29,8 +31,9 @@ public class ReportResultKafkaConsumer {
     private static final String STEP_ANALYSIS = "analysis";
 
     private final TaskRepository taskRepository;
-    private final ApplicationEventPublisher eventPublisher;
+    private final CommentRepository commentRepository;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     @KafkaListener(
@@ -43,112 +46,43 @@ public class ReportResultKafkaConsumer {
         log.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
         log.info("📨 Kafka 메시지 수신");
         log.info("   success={}, taskId={}, reportId={}, step={}",
-                message.isSuccess(), message.getTaskId(), message.getReportId(), message.getStep());
-
-        if (message.getResult() != null) {
-            logAnalysisResult(message.getResult());
-        } else {
-            log.warn("   ⚠️  result 페이로드 없음 (null)");
-        }
-
+                message.success(), message.taskId(), message.reportId(), message.step());
         log.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 
-        Task task = taskRepository.findByIdFetchWithReportAndMember(message.getTaskId())
+        Task task = taskRepository.findByIdFetchWithReportAndMember(message.taskId())
                 .orElseGet(() -> {
-                    log.error("Task를 찾을 수 없음 - taskId: {}", message.getTaskId());
+                    log.error("Task를 찾을 수 없음 - taskId: {}", message.taskId());
                     return null;
                 });
 
         if (task == null) return;
 
         Long userId = task.getReport().getVideo().getChannel().getMember().getId();
-        String step = message.getStep();
+        String step = message.step();
 
-        if (message.isSuccess()) {
+        if (message.success()) {
             handleSuccess(message, task, step, userId);
         } else {
-            handleFailure(task.getId(), step, userId, message.getReportId());
-        }
-    }
-
-    private void logAnalysisResult(AnalysisResultPayload result) {
-        log.info("   📊 분석 결과 (reportId={})", result.getReportId());
-
-        ViewerRetentionAnalysisPayload retention = result.getViewerRetentionAnalysis();
-        if (retention != null) {
-            ViewerRetentionAnalysisPayload.CriticalSection section = retention.getCriticalSection();
-            log.info("   ├─ 시청자 이탈 분석");
-            if (section != null) {
-                log.info("   │   ├─ 이탈 구간: {} ~ {} ({}초)",
-                        section.getStartTime(), section.getEndTime(), section.getDuration());
-            }
-            List<ViewerRetentionAnalysisPayload.RetentionPoint> graph = retention.getRetentionGraph();
-            log.info("   │   ├─ retention graph: {}개 지점", graph != null ? graph.size() : 0);
-            if (graph != null && !graph.isEmpty()) {
-                for (int i = 0; i < graph.size(); i++) {
-                    ViewerRetentionAnalysisPayload.RetentionPoint p = graph.get(i);
-                    log.info("   │   │   [{}/{}] time=\"{}\", retentionRate={}%",
-                            i + 1, graph.size(), p.getTime(), p.getRetentionRate());
-                }
-            }
-            log.info("   │   ├─ 원인: {}개", retention.getCauses() != null ? retention.getCauses().size() : 0);
-            log.info("   │   ├─ 개선안: {}개", retention.getImprovements() != null ? retention.getImprovements().size() : 0);
-            log.info("   │   └─ 기대효과: {}",
-                    retention.getExpectedEffect() != null
-                            ? retention.getExpectedEffect().substring(0, Math.min(50, retention.getExpectedEffect().length())) + "..."
-                            : "없음");
-        }
-
-        AlgorithmOptimizationPayload optimization = result.getAlgorithmOptimization();
-        if (optimization != null) {
-            List<AlgorithmOptimizationPayload.CategoryAnalysis> categories = optimization.getCategoryList();
-            log.info("   └─ 알고리즘 최적화");
-            if (categories != null) {
-                for (AlgorithmOptimizationPayload.CategoryAnalysis cat : categories) {
-                    log.info("       ├─ [{}] score={}, grade={}, issues={}개",
-                            cat.getCategory(), cat.getScore(), cat.getGrade(),
-                            cat.getIssues() != null ? cat.getIssues().size() : 0);
-                }
-            }
-            log.info("       └─ 추가 제안: {}개",
-                    optimization.getAdditionalSuggestions() != null
-                            ? optimization.getAdditionalSuggestions().size() : 0);
+            handleFailure(task.getId(), step, userId, task.getReport().getId());
         }
     }
 
     private void handleSuccess(ReportResultMessage message, Task task, String step, Long userId) {
-        switch (step) {
-            case STEP_OVERVIEW -> {
-                taskRepository.completeOverviewStatus(task.getId());
-                task.getReport().updateOverview(message.getOverview());
+        try {
+            switch (step) {
+                case STEP_OVERVIEW -> handleOverviewSuccess(message, task);
+                case STEP_ANALYSIS -> handleAnalysisSuccess(message, task);
+                default -> log.warn("알 수 없는 step - taskId: {}, step: {}", task.getId(), step);
             }
-            case STEP_ANALYSIS -> {
-                taskRepository.completeAnalysisStatus(task.getId());
-                AnalysisResultPayload result = message.getResult();
-                ViewerRetentionAnalysisPayload retention = result.getViewerRetentionAnalysis();
-                try {
-                    String retentionGraphJson = objectMapper.writeValueAsString(retention.getRetentionGraph());
-
-                    Map<String, Object> leaveMap = new LinkedHashMap<>();
-                    leaveMap.put("criticalSection", retention.getCriticalSection());
-                    leaveMap.put("causes", retention.getCauses());
-                    leaveMap.put("improvements", retention.getImprovements());
-                    leaveMap.put("expectedEffect", retention.getExpectedEffect());
-                    String leaveAnalyzeJson = objectMapper.writeValueAsString(leaveMap);
-
-                    String optimizationJson = objectMapper.writeValueAsString(result.getAlgorithmOptimization());
-
-                    task.getReport().updateAnalysis(leaveAnalyzeJson, optimizationJson, retentionGraphJson);
-                } catch (JsonProcessingException e) {
-                    throw new RuntimeException("Analysis 결과 직렬화 실패", e);
-                }
-            }
-            default -> log.warn("알 수 없는 step - taskId: {}, step: {}", task.getId(), step);
+        } catch (Exception e) {
+            throw new RuntimeException("분석 결과 처리 실패", e);
         }
 
         log.info("분석 결과 저장 완료 - taskId: {}, step: {}", task.getId(), step);
         eventPublisher.publishEvent(new RedisPublishEvent(userId, step, true, task.getReport().getId()));
     }
+
+
 
     private void handleFailure(Long taskId, String step, Long userId, Long reportId) {
         log.warn("AI 서버 실패 응답 수신 - taskId: {}, step: {}", taskId, step);
@@ -159,5 +93,84 @@ public class ReportResultKafkaConsumer {
         }
 
         eventPublisher.publishEvent(new RedisPublishEvent(userId, step, false, reportId));
+    }
+
+
+    private void handleOverviewSuccess(ReportResultMessage message, Task task) throws Exception {
+        OverviewPayload result = objectMapper.treeToValue(message.result(), OverviewPayload.class);
+        OverviewPayload.MetricsPayload m = result.metrics();
+        OverviewPayload.CommentAnalysisPayload ca = result.commentAnalysis();
+
+        String overviewSummaryJson = result.overviewSummary() != null
+                ? result.overviewSummary().toJson() : null;
+        String seoSummaryJson = result.seoSummary() != null
+                ? result.seoSummary().toJson() : null;
+        String commentSummaryJson = ca.representativeComments() != null
+                ? objectMapper.writeValueAsString(ca.representativeComments()) : null;
+        String summaryJson = result.summary() != null
+                ? objectMapper.writeValueAsString(result.summary()) : null;
+
+        task.getReport().updateOverview(
+                summaryJson,
+                m.view(), m.viewChannelAvg(),
+                m.likeCount(), m.likeChannelAvg(),
+                m.commentCount(), m.commentChannelAvg(),
+                m.concept(), m.seo(),
+                m.revisit() != null ? m.revisit().intValue() : null,
+                ca.totalCommentCount(),
+                ca.positiveCount(), ca.negativeCount(),
+                ca.neutralCount(), ca.adviceCount(),
+                ca.positivePct(), ca.negativePct(),
+                ca.neutralPct(), ca.advicePct(),
+                commentSummaryJson, overviewSummaryJson, seoSummaryJson
+        );
+
+        if (ca.representativeComments() != null && !commentRepository.existsByReportId(task.getReport().getId())) {
+            List<Comment> comments = ca.representativeComments().stream()
+                    .map(rc -> Comment.builder()
+                            .report(task.getReport())
+                            .commentType(mapCategory(rc.category()))
+                            .content(rc.content())
+                            .author(rc.author())
+                            .likeCount(rc.likeCount())
+                            .representative(true)
+                            .build())
+                    .collect(Collectors.toList());
+            commentRepository.saveAll(comments);
+        }
+
+        taskRepository.completeOverviewStatus(task.getId());
+    }
+
+
+    private void handleAnalysisSuccess(ReportResultMessage message, Task task) throws Exception {
+        taskRepository.completeAnalysisStatus(task.getId());
+        AnalysisPayload result = objectMapper.treeToValue(message.result(), AnalysisPayload.class);
+        AnalysisPayload.ViewerRetentionAnalysis retention = result.viewerRetentionAnalysis();
+        String retentionGraphJson = objectMapper.writeValueAsString(retention.retentionGraph());
+
+        Map<String, Object> leaveMap = new LinkedHashMap<>();
+        leaveMap.put("criticalSection", retention.criticalSection());
+        leaveMap.put("causes", retention.causes());
+        leaveMap.put("improvements", retention.improvements());
+        leaveMap.put("expectedEffect", retention.expectedEffect());
+        String leaveAnalyzeJson = objectMapper.writeValueAsString(leaveMap);
+
+        String optimizationJson = objectMapper.writeValueAsString(result.algorithmOptimization());
+
+        task.getReport().updateAnalysis(leaveAnalyzeJson, optimizationJson, retentionGraphJson);
+    }
+
+    private CommentType mapCategory(String category) {
+        return switch (category.toLowerCase()) {
+            case "positive" -> CommentType.POSITIVE;
+            case "negative" -> CommentType.NEGATIVE;
+            case "neutral"  -> CommentType.NEUTRAL;
+            case "advice"   -> CommentType.ADVICE_OPINION;
+            default -> {
+                log.warn("알 수 없는 댓글 카테고리: {}", category);
+                yield CommentType.NEUTRAL;
+            }
+        };
     }
 }

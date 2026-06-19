@@ -2,8 +2,8 @@ package channeling.be.global.infrastructure.kafka;
 
 import channeling.be.domain.report.domain.ReportStep;
 import channeling.be.domain.task.domain.repository.TaskRepository;
-import channeling.be.global.infrastructure.kafka.dto.ReportKafkaEvent;
-import channeling.be.global.infrastructure.kafka.dto.ReportKafkaMessage;
+import channeling.be.global.infrastructure.kafka.dto.producer.ReportKafkaEvent;
+import channeling.be.global.infrastructure.kafka.dto.producer.ReportKafkaMessage;
 import channeling.be.global.infrastructure.redis.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,13 +43,16 @@ public class ReportKafkaEventListener {
     }
 
     private ReportKafkaMessage buildMessage(ReportKafkaEvent event, ReportStep step) {
-        return ReportKafkaMessage.builder()
-                .taskId(event.taskId())
-                .reportId(event.reportId())
-                .step(step)
-                .googleAccessToken(event.googleAccessToken())
-                .skipVectorSave(true)
-                .build();
+        return new ReportKafkaMessage(
+                event.taskId(),
+                event.reportId(),
+                step,
+                event.googleAccessToken(),
+                true,
+                event.startDate(),
+                event.endDate(),
+                event.previousReportId()
+        );
     }
 
     private void handleFailure(Long taskId, ReportStep step, Long userId, Long reportId) {
