@@ -2,6 +2,7 @@ package channeling.be.global.config;
 
 import channeling.be.global.infrastructure.kafka.ReportResultRecoveryHandler;
 import channeling.be.global.infrastructure.kafka.dto.ReportResultMessage;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,12 +15,14 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.listener.RetryListener;
 import org.springframework.kafka.support.serializer.JsonDeserializer;
 import org.springframework.util.backoff.FixedBackOff;
 
 import java.util.HashMap;
 import java.util.Map;
 
+@Slf4j
 @Configuration
 public class KafkaConsumerConfig {
 
@@ -58,11 +61,17 @@ public class KafkaConsumerConfig {
 
         DeadLetterPublishingRecoverer dltRecoverer = new DeadLetterPublishingRecoverer(kafkaTemplate);
 
-        return new DefaultErrorHandler((record, ex) -> {
+        DefaultErrorHandler handler = new DefaultErrorHandler((record, ex) -> {
             dltRecoverer.accept(record, ex);
             if (record.value() instanceof ReportResultMessage message) {
                 recoveryHandler.recover(message);
             }
         }, new FixedBackOff(0L, 3L));
+
+        handler.setRetryListeners((record, ex, deliveryAttempt) ->
+                log.warn("Kafka 재시도 - {}번째 시도, 원인: {}", deliveryAttempt, ex.getMessage())
+        );
+
+        return handler;
     }
 }
