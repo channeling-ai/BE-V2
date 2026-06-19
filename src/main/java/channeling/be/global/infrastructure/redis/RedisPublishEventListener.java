@@ -18,9 +18,9 @@ public class RedisPublishEventListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handle(RedisPublishEvent event) {
         if (event.success()) {
-            redisUtil.publishSuccess(event.userId(), event.step());
+            redisUtil.publishSuccess(event.userId(), event.step(), event.reportId());
         } else {
-            redisUtil.publishFailure(event.userId(), event.step());
+            redisUtil.publishFailure(event.userId(), event.step(), event.reportId());
         }
     }
 }

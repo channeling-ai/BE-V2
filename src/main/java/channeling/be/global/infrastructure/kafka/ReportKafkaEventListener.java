@@ -37,8 +37,8 @@ public class ReportKafkaEventListener {
             log.info("Kafka 트랜잭션 메시지 발행 완료 - reportId: {}, taskId: {}", event.reportId(), event.taskId());
         } catch (Exception ex) {
             log.error("Kafka 트랜잭션 발행 실패 - reportId: {}, taskId: {}", event.reportId(), event.taskId(), ex);
-            handleFailure(event.taskId(), ReportStep.OVERVIEW, event.userId());
-            handleFailure(event.taskId(), ReportStep.ANALYSIS, event.userId());
+            handleFailure(event.taskId(), ReportStep.OVERVIEW, event.userId(), event.reportId());
+            handleFailure(event.taskId(), ReportStep.ANALYSIS, event.userId(), event.reportId());
         }
     }
 
@@ -52,13 +52,14 @@ public class ReportKafkaEventListener {
                 .build();
     }
 
-    private void handleFailure(Long taskId, ReportStep step, Long userId) {
+    private void handleFailure(Long taskId, ReportStep step, Long userId, Long reportId) {
         try {
+            log.warn("Kafka 발행 실패로 task FAILED 처리 - taskId: {}, step: {}", taskId, step);
             switch (step) {
                 case OVERVIEW -> taskRepository.failOverviewStatus(taskId);
                 case ANALYSIS -> taskRepository.failAnalysisStatus(taskId);
             }
-            redisUtil.publishFailure(userId, step.getValue());
+            redisUtil.publishFailure(userId, step.getValue(), reportId);
         } catch (Exception e) {
             log.error("Kafka 전송 실패 후처리 중 오류 - taskId: {}, step: {}", taskId, step, e);
         }

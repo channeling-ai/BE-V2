@@ -2,8 +2,10 @@ package channeling.be.domain.report.domain;
 
 import channeling.be.domain.common.BaseEntity;
 import channeling.be.domain.video.domain.Video;
+import channeling.be.global.infrastructure.kafka.dto.OverviewResultPayload;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnTransformer;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -82,5 +84,33 @@ public class Report extends BaseEntity {
     @Column(length = 1000)
     private String updateSummary; // 업데이트 요약
 
+    @Column(columnDefinition = "jsonb")
+    @ColumnTransformer(write = "?::jsonb")
+    private String retentionGraph; // 시청 유지율 그래프 (10포인트 JSON 배열)
 
+    public void updateAnalysis(String leaveAnalyze, String optimization, String retentionGraph) {
+        this.leaveAnalyze = leaveAnalyze;
+        this.optimization = optimization;
+        this.retentionGraph = retentionGraph;
+    }
+
+    public void updateOverview(OverviewResultPayload payload) {
+        this.view = payload.getView();
+        this.viewTopicAvg = payload.getViewTopicAvg();
+        this.viewChannelAvg = payload.getViewChannelAvg();
+        this.likeCount = payload.getLikeCount();
+        this.likeTopicAvg = payload.getLikeTopicAvg();
+        this.likeChannelAvg = payload.getLikeChannelAvg();
+        this.comment = payload.getCommentCount();
+        this.commentTopicAvg = payload.getCommentTopicAvg();
+        this.commentChannelAvg = payload.getCommentChannelAvg();
+        this.concept = payload.getConcept();
+        this.seo = payload.getSeo();
+        this.revisit = payload.getRevisit();
+        this.summary = payload.getSummary();
+        this.neutralComment = payload.getNeutralComment();
+        this.adviceComment = payload.getAdviceComment();
+        this.positiveComment = payload.getPositiveComment();
+        this.negativeComment = payload.getNegativeComment();
+    }
 }
