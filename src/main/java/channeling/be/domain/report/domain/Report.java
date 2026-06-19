@@ -4,6 +4,7 @@ import channeling.be.domain.common.BaseEntity;
 import channeling.be.domain.video.domain.Video;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -104,6 +105,16 @@ public class Report extends BaseEntity {
     @Column(columnDefinition = "jsonb")
     private String seoSummary;
 
+    @Column(columnDefinition = "jsonb")
+    @ColumnTransformer(write = "?::jsonb")
+    private String retentionGraph; // 시청 유지율 그래프 (10포인트 JSON 배열)
+
+    public void updateAnalysis(String leaveAnalyze, String optimization, String retentionGraph) {
+        this.leaveAnalyze = leaveAnalyze;
+        this.optimization = optimization;
+        this.retentionGraph = retentionGraph;
+    }
+
     public void updateOverview(String summary,
                                Long view, Double viewChannelAvg,
                                Long likeCount, Double likeChannelAvg,
@@ -138,12 +149,5 @@ public class Report extends BaseEntity {
         if (commentSummary != null) this.commentSummary = commentSummary;
         if (overviewSummary != null) this.overviewSummary = overviewSummary;
         if (seoSummary != null) this.seoSummary = seoSummary;
-    }
-
-    public void updateAnalysis(String leaveAnalyze, String optimization,
-                               String retentionSummary) {
-        this.leaveAnalyze = leaveAnalyze;
-        this.optimization = optimization;
-        this.retentionSummary = retentionSummary;
     }
 }
