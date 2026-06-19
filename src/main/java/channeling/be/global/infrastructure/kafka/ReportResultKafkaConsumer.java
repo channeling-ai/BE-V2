@@ -109,7 +109,7 @@ public class ReportResultKafkaConsumer {
                 commentSummaryJson, overviewSummaryJson, seoSummaryJson
         );
 
-        if (ca.representativeComments() != null) {
+        if (ca.representativeComments() != null && !commentRepository.existsByReportId(task.getReport().getId())) {
             List<Comment> comments = ca.representativeComments().stream()
                     .map(rc -> Comment.builder()
                             .report(task.getReport())
