@@ -49,12 +49,12 @@ public class ReportController implements ReportSwagger {
     }
 
     @Override
-    @GetMapping("/{report-id}/analyses")
+    @GetMapping("/{report-id}/analysis")
     public ApiResponse<ReportResDto.AnalysisReport> getReportAnalysis(
             @PathVariable("report-id") Long reportId,
             @LoginMember Member loginMember) {
         Report report = reportService.checkReport(reportId, PageType.ANALYSIS, loginMember);
-        return ApiResponse.onSuccess(ReportConverter.toAnalysis(report));
+        return ApiResponse.onSuccess(ReportConverter.toAnalysis(report, report.getVideo().getChannel(), report.getVideo()));
     }
 
     @Override
