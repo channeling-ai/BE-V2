@@ -18,8 +18,8 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     @Query("""
     SELECT r
     FROM Report r
-    JOIN r.video v
-    JOIN v.channel c
+    JOIN FETCH r.video v
+    JOIN FETCH v.channel c
     JOIN c.member m
     WHERE m.id = :memberId AND r.id = :reportId
 """)
