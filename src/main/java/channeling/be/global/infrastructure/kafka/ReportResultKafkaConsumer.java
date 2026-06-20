@@ -3,13 +3,12 @@ package channeling.be.global.infrastructure.kafka;
 import channeling.be.domain.comment.domain.Comment;
 import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.comment.domain.repository.CommentRepository;
-import channeling.be.domain.report.domain.repository.ReportRepository;
 import channeling.be.domain.task.domain.Task;
 import channeling.be.domain.task.domain.repository.TaskRepository;
+import channeling.be.global.infrastructure.kafka.dto.consumer.AnalysisPayload;
 import channeling.be.global.infrastructure.kafka.dto.consumer.OverviewPayload;
 import channeling.be.global.infrastructure.kafka.dto.consumer.ReportResultMessage;
 import channeling.be.global.infrastructure.redis.RedisPublishEvent;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,7 +17,9 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -30,7 +31,6 @@ public class ReportResultKafkaConsumer {
     private static final String STEP_ANALYSIS = "analysis";
 
     private final TaskRepository taskRepository;
-    private final ReportRepository reportRepository;
     private final CommentRepository commentRepository;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
@@ -43,8 +43,11 @@ public class ReportResultKafkaConsumer {
     )
     public void consume(ReportResultMessage message) {
 
-        log.info("리포트 결과 수신 - taskId: {}, reportId: {}, step: {}, success: {}",
-                message.taskId(), message.reportId(), message.step(), message.success());
+        log.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+        log.info("📨 Kafka 메시지 수신");
+        log.info("   success={}, taskId={}, reportId={}, step={}",
+                message.success(), message.taskId(), message.reportId(), message.step());
+        log.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 
         Task task = taskRepository.findByIdFetchWithReportAndMember(message.taskId())
                 .orElseGet(() -> {
@@ -60,7 +63,7 @@ public class ReportResultKafkaConsumer {
         if (message.success()) {
             handleSuccess(message, task, step, userId);
         } else {
-            handleFailure(task.getId(), step, userId);
+            handleFailure(task.getId(), step, userId, task.getReport().getId());
         }
     }
 
@@ -68,14 +71,30 @@ public class ReportResultKafkaConsumer {
         try {
             switch (step) {
                 case STEP_OVERVIEW -> handleOverviewSuccess(message, task);
-//                case STEP_ANALYSIS -> handleAnalysisSuccess(message, task);
+                case STEP_ANALYSIS -> handleAnalysisSuccess(message, task);
                 default -> log.warn("알 수 없는 step - taskId: {}, step: {}", task.getId(), step);
             }
         } catch (Exception e) {
-            log.error("결과 저장 실패 - taskId: {}, step: {}", task.getId(), step, e);
+            throw new RuntimeException("분석 결과 처리 실패", e);
         }
-        eventPublisher.publishEvent(new RedisPublishEvent(userId, step, true));
+
+        log.info("분석 결과 저장 완료 - taskId: {}, step: {}", task.getId(), step);
+        eventPublisher.publishEvent(new RedisPublishEvent(userId, step, true, task.getReport().getId()));
     }
+
+
+
+    private void handleFailure(Long taskId, String step, Long userId, Long reportId) {
+        log.warn("AI 서버 실패 응답 수신 - taskId: {}, step: {}", taskId, step);
+        switch (step) {
+            case STEP_OVERVIEW -> taskRepository.failOverviewStatus(taskId);
+            case STEP_ANALYSIS -> taskRepository.failAnalysisStatus(taskId);
+            default -> log.warn("알 수 없는 step - taskId: {}, step: {}", taskId, step);
+        }
+
+        eventPublisher.publishEvent(new RedisPublishEvent(userId, step, false, reportId));
+    }
+
 
     private void handleOverviewSuccess(ReportResultMessage message, Task task) throws Exception {
         OverviewPayload result = objectMapper.treeToValue(message.result(), OverviewPayload.class);
@@ -88,7 +107,6 @@ public class ReportResultKafkaConsumer {
                 ? result.seoSummary().toJson() : null;
         String commentSummaryJson = ca.representativeComments() != null
                 ? objectMapper.writeValueAsString(ca.representativeComments()) : null;
-
         String summaryJson = result.summary() != null
                 ? objectMapper.writeValueAsString(result.summary()) : null;
 
@@ -107,7 +125,7 @@ public class ReportResultKafkaConsumer {
                 commentSummaryJson, overviewSummaryJson, seoSummaryJson
         );
 
-        if (ca.representativeComments() != null) {
+        if (ca.representativeComments() != null && !commentRepository.existsByReportId(task.getReport().getId())) {
             List<Comment> comments = ca.representativeComments().stream()
                     .map(rc -> Comment.builder()
                             .report(task.getReport())
@@ -124,14 +142,23 @@ public class ReportResultKafkaConsumer {
         taskRepository.completeOverviewStatus(task.getId());
     }
 
-    private void handleFailure(Long taskId, String step, Long userId) {
-        switch (step) {
-            case STEP_OVERVIEW -> taskRepository.failOverviewStatus(taskId);
-            case STEP_ANALYSIS -> taskRepository.failAnalysisStatus(taskId);
-            default -> log.warn("알 수 없는 step - taskId: {}, step: {}", taskId, step);
-        }
 
-        eventPublisher.publishEvent(new RedisPublishEvent(userId, step, false));
+    private void handleAnalysisSuccess(ReportResultMessage message, Task task) throws Exception {
+        taskRepository.completeAnalysisStatus(task.getId());
+        AnalysisPayload result = objectMapper.treeToValue(message.result(), AnalysisPayload.class);
+        AnalysisPayload.ViewerRetentionAnalysis retention = result.viewerRetentionAnalysis();
+        String retentionGraphJson = objectMapper.writeValueAsString(retention.retentionGraph());
+
+        Map<String, Object> leaveMap = new LinkedHashMap<>();
+        leaveMap.put("criticalSection", retention.criticalSection());
+        leaveMap.put("causes", retention.causes());
+        leaveMap.put("improvements", retention.improvements());
+        leaveMap.put("expectedEffect", retention.expectedEffect());
+        String leaveAnalyzeJson = objectMapper.writeValueAsString(leaveMap);
+
+        String optimizationJson = objectMapper.writeValueAsString(result.algorithmOptimization());
+
+        task.getReport().updateAnalysis(leaveAnalyzeJson, optimizationJson, retentionGraphJson);
     }
 
     private CommentType mapCategory(String category) {

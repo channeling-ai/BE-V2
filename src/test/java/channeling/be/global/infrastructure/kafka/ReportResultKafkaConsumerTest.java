@@ -262,4 +262,42 @@ class ReportResultKafkaConsumerTest {
         verify(commentRepository).saveAll(captor.capture());
         assertThat(captor.getValue().get(0).getCommentType()).isEqualTo(CommentType.NEUTRAL);
     }
+
+    @Test
+    @DisplayName("overview 저장 중 예외가 발생하면 success=false 이벤트가 발행되고 완료 처리되지 않는다")
+    void consume_overviewSuccess_saveFails_publishesFailureEvent() throws Exception {
+        String resultJson = """
+                {
+                  "summary": [],
+                  "metrics": {
+                    "view": 100, "view_channel_avg": 80.0,
+                    "like_count": 5, "like_channel_avg": 4.0,
+                    "comment_count": 3, "comment_channel_avg": 2.0,
+                    "concept": 70, "seo": 65, "revisit": 50.0
+                  },
+                  "comment_analysis": {
+                    "total_comment_count": 10,
+                    "positive_count": 5, "negative_count": 1,
+                    "neutral_count": 2, "advice_count": 2,
+                    "positive_pct": 50.0, "negative_pct": 10.0,
+                    "neutral_pct": 20.0, "advice_pct": 20.0,
+                    "representative_comments": [
+                      {"category": "positive", "content": "좋아요", "author": "user1", "published_at": "2024-01-01", "like_count": 10}
+                    ],
+                    "category_summaries": {}
+                  },
+                  "overview_summary": {"title": "t", "content": "c", "tag": "g"}
+                }
+                """;
+
+        given(taskRepository.findByIdFetchWithReportAndMember(10L)).willReturn(Optional.of(task));
+        given(commentRepository.saveAll(any())).willThrow(new RuntimeException("DB 저장 실패"));
+
+        consumer.consume(buildMessage("overview", true, resultJson));
+
+        ArgumentCaptor<RedisPublishEvent> captor = ArgumentCaptor.forClass(RedisPublishEvent.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        assertThat(captor.getValue().success()).isFalse();
+        verify(taskRepository, never()).completeOverviewStatus(anyLong());
+    }
 }
