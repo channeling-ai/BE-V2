@@ -53,15 +53,7 @@ class ReportKafkaEventListenerTest {
     }
 
     private ReportKafkaEvent buildEvent(Long taskId, Long reportId, String startDate, String endDate, Long previousReportId) {
-        return ReportKafkaEvent.builder()
-                .taskId(taskId)
-                .reportId(reportId)
-                .googleAccessToken("token")
-                .userId(99L)
-                .startDate(startDate)
-                .endDate(endDate)
-                .previousReportId(previousReportId)
-                .build();
+        return new ReportKafkaEvent(taskId, reportId, "token", 99L, startDate, endDate, previousReportId);
     }
 
     @Test
@@ -115,7 +107,7 @@ class ReportKafkaEventListenerTest {
 
         verify(taskRepository).failOverviewStatus(10L);
         verify(taskRepository).failAnalysisStatus(10L);
-        verify(redisUtil).publishFailure(eq(99L), eq("overview"));
-        verify(redisUtil).publishFailure(eq(99L), eq("analysis"));
+        verify(redisUtil).publishFailure(eq(99L), eq("overview"), eq(1L));
+        verify(redisUtil).publishFailure(eq(99L), eq("analysis"), eq(1L));
     }
 }
