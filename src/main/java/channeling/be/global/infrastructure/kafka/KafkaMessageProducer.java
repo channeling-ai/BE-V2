@@ -18,8 +18,8 @@ public class KafkaMessageProducer {
                 command.reportId(),
                 command.googleAccessToken(),
                 command.userId(),
-                command.startDate().toString(),
-                command.endDate().toString(),
+                command.startDate(),
+                command.endDate(),
                 command.previousReportId()));
     }
 }

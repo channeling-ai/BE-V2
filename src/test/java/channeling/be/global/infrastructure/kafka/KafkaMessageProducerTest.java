@@ -39,13 +39,13 @@ class KafkaMessageProducerTest {
         verify(eventPublisher).publishEvent(captor.capture());
 
         ReportKafkaEvent event = captor.getValue();
-        assertThat(event.getTaskId()).isEqualTo(10L);
-        assertThat(event.getReportId()).isEqualTo(1L);
-        assertThat(event.getGoogleAccessToken()).isEqualTo("access-token");
-        assertThat(event.getUserId()).isEqualTo(99L);
-        assertThat(event.getStartDate()).isEqualTo("2026-03-01");
-        assertThat(event.getEndDate()).isEqualTo("2026-04-01");
-        assertThat(event.getPreviousReportId()).isEqualTo(5L);
+        assertThat(event.taskId()).isEqualTo(10L);
+        assertThat(event.reportId()).isEqualTo(1L);
+        assertThat(event.googleAccessToken()).isEqualTo("access-token");
+        assertThat(event.userId()).isEqualTo(99L);
+        assertThat(event.startDate()).isEqualTo(LocalDate.of(2026, 3, 1));
+        assertThat(event.endDate()).isEqualTo(LocalDate.of(2026, 4, 1));
+        assertThat(event.previousReportId()).isEqualTo(5L);
     }
 
     @Test
@@ -61,6 +61,6 @@ class KafkaMessageProducerTest {
         ArgumentCaptor<ReportKafkaEvent> captor = ArgumentCaptor.forClass(ReportKafkaEvent.class);
         verify(eventPublisher).publishEvent(captor.capture());
 
-        assertThat(captor.getValue().getPreviousReportId()).isNull();
+        assertThat(captor.getValue().previousReportId()).isNull();
     }
 }

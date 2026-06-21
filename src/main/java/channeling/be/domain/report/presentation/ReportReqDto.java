@@ -18,5 +18,11 @@ public class ReportReqDto {
             @Schema(description = "리포트 기준 종료 일자", example = "2026-04-01")
             @NotNull(message = "endDate는 null이어서는 안됩니다.")
             LocalDate endDate
-    ) {}
+    ) {
+        public createReport {
+            if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+                throw new IllegalArgumentException("startDate는 endDate보다 이후일 수 없습니다.");
+            }
+        }
+    }
 }

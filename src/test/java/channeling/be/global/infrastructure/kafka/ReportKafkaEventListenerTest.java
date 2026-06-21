@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.core.KafkaTemplate;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,14 +53,14 @@ class ReportKafkaEventListenerTest {
         lenient().when(analysisTopic.name()).thenReturn("analysis-topic-v2");
     }
 
-    private ReportKafkaEvent buildEvent(Long taskId, Long reportId, String startDate, String endDate, Long previousReportId) {
+    private ReportKafkaEvent buildEvent(Long taskId, Long reportId, LocalDate startDate, LocalDate endDate, Long previousReportId) {
         return new ReportKafkaEvent(taskId, reportId, "token", 99L, startDate, endDate, previousReportId);
     }
 
     @Test
     @DisplayName("이벤트 수신 시 overview/analysis 두 메시지를 Kafka로 발행한다")
     void handleReportKafkaEvent_sendsBothMessages() {
-        ReportKafkaEvent event = buildEvent(10L, 1L, "2024-01-01", "2024-01-31", null);
+        ReportKafkaEvent event = buildEvent(10L, 1L, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 31), null);
 
         KafkaOperations<String, Object> ops = mock(KafkaOperations.class);
         given(kafkaTemplate.executeInTransaction(any(KafkaOperations.OperationsCallback.class))).willAnswer(inv -> {
@@ -78,7 +79,7 @@ class ReportKafkaEventListenerTest {
     @Test
     @DisplayName("메시지에 startDate, endDate, previousReportId가 포함된다")
     void handleReportKafkaEvent_messageContainsDateFields() {
-        ReportKafkaEvent event = buildEvent(10L, 1L, "2024-01-01", "2024-01-31", 5L);
+        ReportKafkaEvent event = buildEvent(10L, 1L, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 31), 5L);
 
         KafkaOperations<String, Object> ops = mock(KafkaOperations.class);
         given(kafkaTemplate.executeInTransaction(any(KafkaOperations.OperationsCallback.class))).willAnswer(inv -> {

@@ -49,8 +49,8 @@ public class ReportKafkaEventListener {
                 step,
                 event.googleAccessToken(),
                 true,
-                event.startDate(),
-                event.endDate(),
+                event.startDate() != null ? event.startDate().toString() : null,
+                event.endDate() != null ? event.endDate().toString() : null,
                 event.previousReportId()
         );
     }
