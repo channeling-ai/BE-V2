@@ -6,7 +6,6 @@ import channeling.be.domain.onboarding.application.OnboardingService;
 import channeling.be.domain.onboarding.presentation.dto.OnboardingReqDto;
 import channeling.be.domain.onboarding.presentation.dto.OnboardingResDto;
 import channeling.be.response.exception.handler.ApiResponse;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,7 +18,6 @@ import static channeling.be.domain.onboarding.presentation.OnboardingConverter.t
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/onboarding")
-@Tag(name = "온보딩 API", description = "온보딩 관련 API입니다.")
 public class OnboardingController implements OnboardingSwagger {
 
     private final OnboardingService onboardingService;
