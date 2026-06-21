@@ -90,6 +90,12 @@ public class Channel extends BaseEntity {
         this.target = target;
     }
 
+    // 온보딩 완료: 타겟/컨셉 저장 (건너뛰기 시 null → 빈 문자열, nullable=false 보장)
+    public void completeOnboarding(String target, String concept) {
+        this.target = target == null ? "" : target;
+        this.concept = concept == null ? "" : concept;
+    }
+
     public void updateChannelStats(Long totalLikeCount, Long totalCommentCount) {
         this.likeCount = totalLikeCount;
         this.comment = totalCommentCount;
