@@ -2,6 +2,7 @@ package channeling.be.domain.report.presentation;
 
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDate;
@@ -19,10 +20,10 @@ public class ReportReqDto {
             @NotNull(message = "endDate는 null이어서는 안됩니다.")
             LocalDate endDate
     ) {
-        public createReport {
-            if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
-                throw new IllegalArgumentException("startDate는 endDate보다 이후일 수 없습니다.");
-            }
+        @AssertTrue(message = "startDate는 endDate보다 이후일 수 없습니다.")
+        @Schema(hidden = true)
+        boolean isDateRangeValid() {
+            return startDate == null || endDate == null || !startDate.isAfter(endDate);
         }
     }
 }
