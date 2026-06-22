@@ -6,6 +6,8 @@ import channeling.be.domain.report.domain.PageType;
 import channeling.be.domain.report.domain.Report;
 import channeling.be.domain.report.presentation.ReportResDto;
 
+import java.time.LocalDate;
+
 import org.springframework.data.domain.Page;
 
 import channeling.be.domain.report.presentation.dto.ReportResDTO;
@@ -26,7 +28,7 @@ public interface ReportService {
 
 	ReportResDto.getCommentsByType getCommentsByType(Report report, CommentType commentType);
 
-    ReportResDto.createReport createReport(Member member, Long videoId);
+    ReportResDto.createReport createReport(Member member, Long videoId, LocalDate startDate, LocalDate endDate);
 
 	Report checkReport(Long reportId, PageType type, Member member);
 

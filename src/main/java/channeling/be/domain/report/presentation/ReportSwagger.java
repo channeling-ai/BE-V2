@@ -31,11 +31,10 @@ public interface ReportSwagger {
             @Parameter(hidden = true)
             @LoginMember Member member);
 
-    @Operation(summary = "리포트 분석을 요청합니다.", description = "영상 아이디를 입력 받습니다.")
-    @PostMapping("/{video-id}")
+    @Operation(summary = "리포트 분석을 요청합니다.", description = "영상 아이디, 시작일, 종료일을 입력 받습니다.")
+    @PostMapping("")
     ApiResponse<ReportResDto.createReport> createReport(
-            @Parameter(description = "리포트 분석을 요청할 영상 아이디 (본인 채널의 영상이어야 합니다.)", example = "1")
-            @PathVariable("video-id") Long videoId,
+            @Valid @RequestBody ReportReqDto.createReport request,
             @Parameter(hidden = true)
             @LoginMember Member member);
 
@@ -63,10 +62,4 @@ public interface ReportSwagger {
             @Parameter(hidden = true)
             @LoginMember Member member);
 
-    @Operation(summary = "url 로 리포트 생성 요청", description = "url 주소로 리포트 생성을 요청합니다.")
-    @PostMapping("")
-    ApiResponse<ReportResDto.createReport> createReportByUrl(
-            @Valid @RequestBody ReportReqDto.createReportByUrl request,
-            @Parameter(hidden = true)
-            @LoginMember Member member);
 }

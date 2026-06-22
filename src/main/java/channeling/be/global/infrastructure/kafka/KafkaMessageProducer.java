@@ -1,6 +1,7 @@
 package channeling.be.global.infrastructure.kafka;
 
 import channeling.be.global.infrastructure.kafka.dto.producer.ReportKafkaEvent;
+import channeling.be.global.infrastructure.kafka.dto.producer.ReportPublishCommand;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -11,7 +12,14 @@ public class KafkaMessageProducer {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    public void sendReportMessagesAfterCommit(Long taskId, Long reportId, String googleAccessToken, Long userId) {
-        eventPublisher.publishEvent(new ReportKafkaEvent(taskId, reportId, googleAccessToken, userId, null, null, null));
+    public void sendReportMessagesAfterCommit(ReportPublishCommand command) {
+        eventPublisher.publishEvent(new ReportKafkaEvent(
+                command.taskId(),
+                command.reportId(),
+                command.googleAccessToken(),
+                command.userId(),
+                command.startDate(),
+                command.endDate(),
+                command.previousReportId()));
     }
 }

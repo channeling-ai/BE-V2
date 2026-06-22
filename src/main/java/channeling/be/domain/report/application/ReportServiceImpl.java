@@ -22,6 +22,7 @@ import channeling.be.domain.video.domain.VideoCategory;
 import channeling.be.domain.video.domain.VideoType;
 import channeling.be.domain.video.domain.repository.VideoRepository;
 import channeling.be.global.infrastructure.kafka.KafkaMessageProducer;
+import channeling.be.global.infrastructure.kafka.dto.producer.ReportPublishCommand;
 import channeling.be.global.infrastructure.redis.RedisUtil;
 import channeling.be.response.code.status.ErrorStatus;
 import channeling.be.response.exception.handler.ChannelHandler;
@@ -142,7 +143,7 @@ public class ReportServiceImpl implements ReportService {
 
     @Override
     @Transactional
-    public ReportResDto.createReport createReport(Member member, Long videoId) {
+    public ReportResDto.createReport createReport(Member member, Long videoId, LocalDate startDate, LocalDate endDate) {
 
         // Redis를 이용한 중복 클릭(Race Condition) 방지 (5초 락)
         String lockKey = generateLockKey(member.getId(), videoId);
@@ -166,6 +167,9 @@ public class ReportServiceImpl implements ReportService {
 
             // 멤버와 영상으로 기존에 분석했던 리포트가 존재하는 지 조회
             Optional<Report> optionalReport = reportRepository.findByVideoAndMember(video.getId(), member.getId());
+
+            // 기존 리포트 ID 저장 (AI 비교 분석용)
+            Long previousReportId = optionalReport.map(Report::getId).orElse(null);
 
             // 기존 리포트 존재 시 (1) 현재 생성 중 여부 확인 (2) 삭제
             optionalReport.ifPresent(report -> {
@@ -191,7 +195,9 @@ public class ReportServiceImpl implements ReportService {
                     .build());
 
             // Kafka 메시지 발행 — 트랜잭션 커밋 후 전송
-            kafkaMessageProducer.sendReportMessagesAfterCommit(task.getId(), report.getId(), googleAccessToken, member.getId());
+            kafkaMessageProducer.sendReportMessagesAfterCommit(new ReportPublishCommand(
+                    task.getId(), report.getId(), googleAccessToken, member.getId(), startDate, endDate, previousReportId
+            ));
 
             return new ReportResDto.createReport(report.getId(), video.getId());
         } finally {

@@ -13,6 +13,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
 @RequiredArgsConstructor
@@ -24,6 +25,7 @@ public class ReportKafkaEventListener {
     private final RedisUtil redisUtil;
     private final NewTopic overviewTopic;
     private final NewTopic analysisTopic;
+    private final TransactionTemplate transactionTemplate;
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -49,8 +51,8 @@ public class ReportKafkaEventListener {
                 step,
                 event.googleAccessToken(),
                 true,
-                event.startDate(),
-                event.endDate(),
+                event.startDate() != null ? event.startDate().toString() : null,
+                event.endDate() != null ? event.endDate().toString() : null,
                 event.previousReportId()
         );
     }
@@ -58,10 +60,12 @@ public class ReportKafkaEventListener {
     private void handleFailure(Long taskId, ReportStep step, Long userId, Long reportId) {
         try {
             log.warn("Kafka 발행 실패로 task FAILED 처리 - taskId: {}, step: {}", taskId, step);
-            switch (step) {
-                case OVERVIEW -> taskRepository.failOverviewStatus(taskId);
-                case ANALYSIS -> taskRepository.failAnalysisStatus(taskId);
-            }
+            transactionTemplate.executeWithoutResult(status -> {
+                switch (step) {
+                    case OVERVIEW -> taskRepository.failOverviewStatus(taskId);
+                    case ANALYSIS -> taskRepository.failAnalysisStatus(taskId);
+                }
+            });
             redisUtil.publishFailure(userId, step.getValue(), reportId);
         } catch (Exception e) {
             log.error("Kafka 전송 실패 후처리 중 오류 - taskId: {}, step: {}", taskId, step, e);
