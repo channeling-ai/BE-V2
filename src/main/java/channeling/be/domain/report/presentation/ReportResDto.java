@@ -65,6 +65,7 @@ public class ReportResDto {
         Integer revisit,
 
         @Schema(description = "개요-영상요약 (JSON 배열 문자열)")
+        @JsonRawValue
         String summary,
 
         @Schema(description = "총 댓글 수")
@@ -86,8 +87,10 @@ public class ReportResDto {
         @Schema(description = "조언 비율")
         Double adviceCommentPercent,
         @Schema(description = "카테고리별 댓글 요약 JSON")
+        @JsonRawValue
         String commentSummary,
         @Schema(description = "overview 요약 JSON")
+        @JsonRawValue
         String overviewSummary
     ) {}
 
