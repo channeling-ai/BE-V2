@@ -13,14 +13,13 @@ public class KafkaMessageProducer {
     private final ApplicationEventPublisher eventPublisher;
 
     public void sendReportMessagesAfterCommit(ReportPublishCommand command) {
-        eventPublisher.publishEvent(ReportKafkaEvent.builder()
-                .taskId(command.taskId())
-                .reportId(command.reportId())
-                .googleAccessToken(command.googleAccessToken())
-                .userId(command.userId())
-                .startDate(command.startDate().toString())
-                .endDate(command.endDate().toString())
-                .previousReportId(command.previousReportId())
-                .build());
+        eventPublisher.publishEvent(new ReportKafkaEvent(
+                command.taskId(),
+                command.reportId(),
+                command.googleAccessToken(),
+                command.userId(),
+                command.startDate(),
+                command.endDate(),
+                command.previousReportId()));
     }
 }

@@ -2,6 +2,7 @@ package channeling.be.domain.report.presentation;
 
 import channeling.be.domain.member.domain.Member;
 import channeling.be.domain.report.application.ReportService;
+import channeling.be.response.exception.ExceptionAdvice;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,6 +65,7 @@ class ReportControllerTest {
 
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(loginMemberResolver)
+                .setControllerAdvice(new ExceptionAdvice())
                 .build();
     }
 
@@ -147,5 +149,21 @@ class ReportControllerTest {
                 .andExpect(status().isOk());
 
         verify(reportService).createReport(eq(member), eq(1L), eq(LocalDate.of(2026, 3, 1)), eq(LocalDate.of(2026, 4, 1)));
+    }
+
+    @Test
+    @DisplayName("startDate가 endDate보다 이후이면 400과 검증 오류 메시지를 반환한다")
+    void createReport_startDateAfterEndDate_returns400WithMessage() throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "videoId", 1,
+                "startDate", "2026-04-01",
+                "endDate", "2026-03-01"
+        ));
+
+        mockMvc.perform(post("/reports")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.result.dateRangeValid").value("startDate는 endDate보다 이후일 수 없습니다."));
     }
 }

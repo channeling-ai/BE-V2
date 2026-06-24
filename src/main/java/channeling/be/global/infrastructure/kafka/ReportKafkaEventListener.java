@@ -13,6 +13,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
 @RequiredArgsConstructor
@@ -24,6 +25,7 @@ public class ReportKafkaEventListener {
     private final RedisUtil redisUtil;
     private final NewTopic overviewTopic;
     private final NewTopic analysisTopic;
+    private final TransactionTemplate transactionTemplate;
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -34,34 +36,37 @@ public class ReportKafkaEventListener {
                 ops.send(analysisTopic.name(), buildMessage(event, ReportStep.ANALYSIS));
                 return null;
             });
-            log.info("Kafka 트랜잭션 메시지 발행 완료 - reportId: {}, taskId: {}", event.getReportId(), event.getTaskId());
+            log.info("Kafka 트랜잭션 메시지 발행 완료 - reportId: {}, taskId: {}", event.reportId(), event.taskId());
         } catch (Exception ex) {
-            log.error("Kafka 트랜잭션 발행 실패 - reportId: {}, taskId: {}", event.getReportId(), event.getTaskId(), ex);
-            handleFailure(event.getTaskId(), ReportStep.OVERVIEW, event.getUserId());
-            handleFailure(event.getTaskId(), ReportStep.ANALYSIS, event.getUserId());
+            log.error("Kafka 트랜잭션 발행 실패 - reportId: {}, taskId: {}", event.reportId(), event.taskId(), ex);
+            handleFailure(event.taskId(), ReportStep.OVERVIEW, event.userId(), event.reportId());
+            handleFailure(event.taskId(), ReportStep.ANALYSIS, event.userId(), event.reportId());
         }
     }
 
     private ReportKafkaMessage buildMessage(ReportKafkaEvent event, ReportStep step) {
         return new ReportKafkaMessage(
-                event.getTaskId(),
-                event.getReportId(),
+                event.taskId(),
+                event.reportId(),
                 step,
-                event.getGoogleAccessToken(),
+                event.googleAccessToken(),
                 true,
-                event.getStartDate(),
-                event.getEndDate(),
-                event.getPreviousReportId()
+                event.startDate() != null ? event.startDate().toString() : null,
+                event.endDate() != null ? event.endDate().toString() : null,
+                event.previousReportId()
         );
     }
 
-    private void handleFailure(Long taskId, ReportStep step, Long userId) {
+    private void handleFailure(Long taskId, ReportStep step, Long userId, Long reportId) {
         try {
-            switch (step) {
-                case OVERVIEW -> taskRepository.failOverviewStatus(taskId);
-                case ANALYSIS -> taskRepository.failAnalysisStatus(taskId);
-            }
-            redisUtil.publishFailure(userId, step.getValue());
+            log.warn("Kafka 발행 실패로 task FAILED 처리 - taskId: {}, step: {}", taskId, step);
+            transactionTemplate.executeWithoutResult(status -> {
+                switch (step) {
+                    case OVERVIEW -> taskRepository.failOverviewStatus(taskId);
+                    case ANALYSIS -> taskRepository.failAnalysisStatus(taskId);
+                }
+            });
+            redisUtil.publishFailure(userId, step.getValue(), reportId);
         } catch (Exception e) {
             log.error("Kafka 전송 실패 후처리 중 오류 - taskId: {}, step: {}", taskId, step, e);
         }

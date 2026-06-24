@@ -153,31 +153,35 @@ public class RedisUtil {
 
     private static final String COMPLETE_CHANNEL = "complete";
 
-    public void publishSuccess(Long userId, String step) {
+    public void publishSuccess(Long userId, String step, Long reportId) {
         try {
-            String innerMessage = objectMapper.writeValueAsString(
-                    Map.of("status", "success", "step", step)
-            );
+            Map<String, Object> innerMap = new java.util.LinkedHashMap<>();
+            innerMap.put("status", "success");
+            innerMap.put("step", step);
+            if (reportId != null) innerMap.put("report", reportId);
+            String innerMessage = objectMapper.writeValueAsString(innerMap);
             String payload = objectMapper.writeValueAsString(
                     Map.of("userId", String.valueOf(userId), "message", innerMessage)
             );
             stringRedisTemplate.convertAndSend(COMPLETE_CHANNEL, payload);
-            log.info("Redis 성공 알림 발행 - userId: {}, step: {}", userId, step);
+            log.info("Redis 성공 알림 발행 - userId: {}, step: {}, reportId: {}", userId, step, reportId);
         } catch (Exception e) {
             log.error("Redis Publish 실패 - userId: {}, step: {}", userId, step, e);
         }
     }
 
-    public void publishFailure(Long userId, String step) {
+    public void publishFailure(Long userId, String step, Long reportId) {
         try {
-            String innerMessage = objectMapper.writeValueAsString(
-                    Map.of("status", "fail", "step", step)
-            );
+            Map<String, Object> innerMap = new java.util.LinkedHashMap<>();
+            innerMap.put("status", "fail");
+            innerMap.put("step", step);
+            if (reportId != null) innerMap.put("report", reportId);
+            String innerMessage = objectMapper.writeValueAsString(innerMap);
             String payload = objectMapper.writeValueAsString(
                     Map.of("userId", String.valueOf(userId), "message", innerMessage)
             );
             stringRedisTemplate.convertAndSend(COMPLETE_CHANNEL, payload);
-            log.info("Redis 실패 알림 발행 - userId: {}, step: {}", userId, step);
+            log.info("Redis 실패 알림 발행 - userId: {}, step: {}, reportId: {}", userId, step, reportId);
         } catch (Exception e) {
             log.error("Redis Publish 실패 - userId: {}, step: {}", userId, step, e);
         }
