@@ -26,7 +26,7 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     Optional<Report> findByReportAndMember(@Param("reportId") Long reportId, @Param("memberId") Long memberId);
 
 
-Page<Report> findByVideoChannelIdAndVideoVideoCategoryOrderByUpdatedAtDesc(
+    Page<Report> findByVideoChannelIdAndVideoVideoCategoryOrderByUpdatedAtDesc(
 		Long channelId,
 		VideoCategory category,
 		Pageable pageable
