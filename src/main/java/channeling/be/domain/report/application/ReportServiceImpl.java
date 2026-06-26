@@ -8,6 +8,7 @@ import channeling.be.domain.log.domain.DeleteType;
 import channeling.be.domain.log.repository.ReportLogRepository;
 import channeling.be.domain.member.domain.Member;
 import channeling.be.domain.member.domain.SubscriptionPlan;
+import channeling.be.domain.member.domain.repository.MemberRepository;
 import channeling.be.domain.report.domain.PageType;
 import channeling.be.domain.report.domain.Report;
 import channeling.be.domain.report.domain.repository.ReportRepository;
@@ -26,19 +27,19 @@ import channeling.be.global.infrastructure.kafka.dto.producer.ReportPublishComma
 import channeling.be.global.infrastructure.redis.RedisUtil;
 import channeling.be.response.code.status.ErrorStatus;
 import channeling.be.response.exception.handler.ChannelHandler;
+import channeling.be.response.exception.handler.MemberHandler;
 import channeling.be.response.exception.handler.ReportHandler;
 import channeling.be.response.exception.handler.TaskHandler;
 import channeling.be.response.exception.handler.VideoHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -58,6 +59,7 @@ public class ReportServiceImpl implements ReportService {
     private final ChannelRepository channelRepository;
     private final ReportLogRepository reportLogRepository;
     private final KafkaMessageProducer kafkaMessageProducer;
+    private final MemberRepository memberRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -147,14 +149,11 @@ public class ReportServiceImpl implements ReportService {
     @Transactional
     public ReportResDto.createReport createReport(Member member, Long videoId, LocalDate startDate, LocalDate endDate) {
 
-        // Redis를 이용한 중복 클릭(Race Condition) 방지 (5초 락)
-        String lockKey = generateLockKey(member.getId(), videoId);
-        checkRaceCondition(lockKey);
-        // 락 해제는 트랜잭션 커밋/롤백 완료 후 수행 — 커밋 전 해제로 인한 중복 생성 빈틈 방지
-        releaseLockAfterTransaction(lockKey);
-
         // 이번달 멤버가 분석한 리포트 개수 조회
         if (!member.getPlan().equals(SubscriptionPlan.ADMIN)) {
+            // 멤버 행 비관적 락 — count→검증→생성을 멤버 단위로 직렬화하여 월 한도 TOCTOU 방지
+            memberRepository.findByIdForUpdate(member.getId())
+                    .orElseThrow(() -> new MemberHandler(ErrorStatus._MEMBER_NOT_FOUND));
             long currentCount = this.countMonthlyReports(member);
             member.checkReportCredit(currentCount);
         }
@@ -187,11 +186,17 @@ public class ReportServiceImpl implements ReportService {
         String googleAccessToken = redisUtil.getGoogleAccessToken(member.getId());
 
         // Report, Task 생성 (DB 소유권 Spring)
-        Report report = reportRepository.save(Report.builder()
-                .video(video)
-                .startDate(startDate)
-                .endDate(endDate)
-                .build());
+        // (video, startDate, endDate) unique 제약 위반 시 = 동일 기간 리포트 동시 생성 → 중복 요청으로 거절
+        Report report;
+        try {
+            report = reportRepository.saveAndFlush(Report.builder()
+                    .video(video)
+                    .startDate(startDate)
+                    .endDate(endDate)
+                    .build());
+        } catch (DataIntegrityViolationException e) {
+            throw new ReportHandler(ErrorStatus._REPORT_ALREADY_GENERATING);
+        }
         Task task = taskRepository.save(Task.builder()
                 .report(report)
                 .overviewStatus(TaskStatus.PENDING)
@@ -212,34 +217,6 @@ public class ReportServiceImpl implements ReportService {
         long logCount = reportLogRepository.countMonthlyReports(member.getId(), startOfMonth);
         long reportCount = reportRepository.countMonthlyReports(member.getId(), startOfMonth);
         return logCount + reportCount;
-    }
-
-    // 레이스 컨디션 방지
-    private void checkRaceCondition(String lockKey) {
-        Boolean isLocked = redisUtil.setIfAbsent(lockKey, "LOCKED", 5L);
-
-        if (isLocked == null || !isLocked) {
-            throw new ReportHandler(ErrorStatus._REPORT_ALREADY_GENERATING);
-        }
-    }
-
-    // lock key
-    private String generateLockKey(Long memberId, Long videoId) {
-        return "REPORT_CREATE_LOCK:" + memberId + ":" + videoId;
-    }
-
-    // 트랜잭션 커밋/롤백 완료 후 Redis 락 해제 (활성 트랜잭션이 없으면 즉시 해제)
-    private void releaseLockAfterTransaction(String lockKey) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCompletion(int status) {
-                    redisUtil.deleteData(lockKey);
-                }
-            });
-        } else {
-            redisUtil.deleteData(lockKey);
-        }
     }
 
     // 기존 리포트가 존재한다면, 현재 생성 중(PENDING)인지 확인

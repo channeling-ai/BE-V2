@@ -11,6 +11,9 @@ import java.time.LocalDate;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
+@Table(uniqueConstraints = @UniqueConstraint(
+        name = "uq_report_video_start_end",
+        columnNames = {"video_id", "start_date", "end_date"}))
 @Getter
 @Builder
 @AllArgsConstructor

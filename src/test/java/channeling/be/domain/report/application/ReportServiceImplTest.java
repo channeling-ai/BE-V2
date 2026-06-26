@@ -22,9 +22,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -38,9 +40,9 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -67,6 +69,10 @@ class ReportServiceImplTest {
     private ChannelRepository channelRepository;
     @Mock
     private CommentRepository commentRepository;
+    @Mock
+    private channeling.be.domain.log.repository.ReportLogRepository reportLogRepository;
+    @Mock
+    private channeling.be.domain.member.domain.repository.MemberRepository memberRepository;
 
     private Member adminMember;
 
@@ -97,7 +103,6 @@ class ReportServiceImplTest {
         Video video = Video.builder().id(1L).build();
         Report previousReport = Report.builder().id(5L).video(video).build();
 
-        given(redisUtil.setIfAbsent(any(), any(), anyLong())).willReturn(true);
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
         given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
@@ -114,14 +119,13 @@ class ReportServiceImplTest {
     void createReport_withoutExistingReport_previousReportIdIsNull() {
         Video video = Video.builder().id(1L).build();
 
-        given(redisUtil.setIfAbsent(any(), any(), anyLong())).willReturn(true);
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
         given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
                 .willReturn(Optional.empty());
         given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
         given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
-        given(reportRepository.save(any())).willReturn(Report.builder().id(10L).video(video).build());
+        given(reportRepository.saveAndFlush(any())).willReturn(Report.builder().id(10L).video(video).build());
         given(taskRepository.save(any())).willReturn(mock(Task.class));
 
         reportService.createReport(adminMember, 1L, START_DATE, END_DATE);
@@ -137,7 +141,6 @@ class ReportServiceImplTest {
         Video video = Video.builder().id(1L).build();
         Report previousReport = Report.builder().id(7L).video(video).build();
 
-        given(redisUtil.setIfAbsent(any(), any(), anyLong())).willReturn(true);
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
         given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
@@ -146,7 +149,7 @@ class ReportServiceImplTest {
                 .willReturn(Optional.of(taskWithStatus(TaskStatus.COMPLETED, TaskStatus.COMPLETED, TaskStatus.COMPLETED)));
         given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
         given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
-        given(reportRepository.save(any())).willReturn(Report.builder().id(10L).video(video).build());
+        given(reportRepository.saveAndFlush(any())).willReturn(Report.builder().id(10L).video(video).build());
         given(taskRepository.save(any())).willReturn(mock(Task.class));
 
         reportService.createReport(adminMember, 1L, START_DATE, END_DATE);
@@ -161,7 +164,6 @@ class ReportServiceImplTest {
     void createReport_mapsAllFieldsToCommand() {
         Video video = Video.builder().id(1L).build();
 
-        given(redisUtil.setIfAbsent(any(), any(), anyLong())).willReturn(true);
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
         given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
@@ -169,7 +171,7 @@ class ReportServiceImplTest {
         given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
         given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
         Report savedReport = Report.builder().id(10L).video(video).build();
-        given(reportRepository.save(any())).willReturn(savedReport);
+        given(reportRepository.saveAndFlush(any())).willReturn(savedReport);
         Task savedTask = mock(Task.class);
         given(savedTask.getId()).willReturn(88L);
         given(taskRepository.save(any())).willReturn(savedTask);
@@ -191,24 +193,66 @@ class ReportServiceImplTest {
     }
 
     @Test
-    @DisplayName("리포트 생성 시 요청 기간(startDate/endDate)이 저장 엔티티에 반영된다")
-    void createReport_persistsRequestedPeriod() {
+    @DisplayName("한도 적용 멤버는 count 조회 전에 멤버 행 비관적 락을 먼저 획득한다")
+    void createReport_limitedMember_acquiresMemberLockBeforeCounting() {
+        Member freeMember = Member.builder().id(2L).plan(SubscriptionPlan.FREE).build();
         Video video = Video.builder().id(1L).build();
 
-        given(redisUtil.setIfAbsent(any(), any(), anyLong())).willReturn(true);
+        given(memberRepository.findByIdForUpdate(2L)).willReturn(Optional.of(freeMember));
+        given(reportLogRepository.countMonthlyReports(eq(2L), any(LocalDateTime.class))).willReturn(0L);
+        given(reportRepository.countMonthlyReports(eq(2L), any(LocalDateTime.class))).willReturn(0L);
+        given(videoRepository.existsById(1L)).willReturn(true);
+        given(videoRepository.findByIdWithMemberId(1L, 2L)).willReturn(Optional.of(video));
+        given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, 2L))
+                .willReturn(Optional.empty());
+        given(redisUtil.getGoogleAccessTokenExpire(2L)).willReturn(300L);
+        given(redisUtil.getGoogleAccessToken(2L)).willReturn("token");
+        given(reportRepository.saveAndFlush(any())).willReturn(Report.builder().id(10L).video(video).build());
+        given(taskRepository.save(any())).willReturn(mock(Task.class));
+
+        reportService.createReport(freeMember, 1L, START_DATE, END_DATE);
+
+        InOrder inOrder = inOrder(memberRepository, reportRepository);
+        inOrder.verify(memberRepository).findByIdForUpdate(2L);
+        inOrder.verify(reportRepository).countMonthlyReports(eq(2L), any(LocalDateTime.class));
+    }
+
+    @Test
+    @DisplayName("동일 (영상, 기간) 리포트가 unique 제약에 걸리면 _REPORT_ALREADY_GENERATING으로 변환한다")
+    void createReport_duplicateVideoPeriod_translatesToReportHandler() {
+        Video video = Video.builder().id(1L).build();
+
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
         given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
                 .willReturn(Optional.empty());
         given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
         given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
-        given(reportRepository.save(any())).willReturn(Report.builder().id(10L).video(video).build());
+        given(reportRepository.saveAndFlush(any()))
+                .willThrow(new DataIntegrityViolationException("duplicate key"));
+
+        assertThatThrownBy(() -> reportService.createReport(adminMember, 1L, START_DATE, END_DATE))
+                .isInstanceOf(ReportHandler.class);
+    }
+
+    @Test
+    @DisplayName("리포트 생성 시 요청 기간(startDate/endDate)이 저장 엔티티에 반영된다")
+    void createReport_persistsRequestedPeriod() {
+        Video video = Video.builder().id(1L).build();
+
+        given(videoRepository.existsById(1L)).willReturn(true);
+        given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
+        given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
+                .willReturn(Optional.empty());
+        given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
+        given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
+        given(reportRepository.saveAndFlush(any())).willReturn(Report.builder().id(10L).video(video).build());
         given(taskRepository.save(any())).willReturn(mock(Task.class));
 
         reportService.createReport(adminMember, 1L, START_DATE, END_DATE);
 
         ArgumentCaptor<Report> captor = ArgumentCaptor.forClass(Report.class);
-        verify(reportRepository).save(captor.capture());
+        verify(reportRepository).saveAndFlush(captor.capture());
         assertThat(captor.getValue().getStartDate()).isEqualTo(START_DATE);
         assertThat(captor.getValue().getEndDate()).isEqualTo(END_DATE);
     }
