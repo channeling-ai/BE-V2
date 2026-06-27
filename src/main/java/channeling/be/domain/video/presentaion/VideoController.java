@@ -22,6 +22,14 @@ public class VideoController implements VideoSwagger {
     private final ReportService reportService;
 
     @Override
+    @GetMapping("/search")
+    public ApiResponse<VideoResDTO.ReportVideoInfo> searchVideoByUrl(
+            @RequestParam("url") String url,
+            @LoginMember Member loginMember) {
+        return ApiResponse.onSuccess(VideoResDTO.ReportVideoInfo.from(videoService.checkVideoUrlWithMember(loginMember, url)));
+    }
+
+    @Override
     @GetMapping("/{video-id}")
     public ApiResponse<VideoResDTO.ReportVideoInfo> getVideoInfo(Long videoId, @LoginMember Member loginMember) {
         return ApiResponse.onSuccess(VideoResDTO.ReportVideoInfo.from(videoService.checkVideoWithMember(videoId, loginMember)));

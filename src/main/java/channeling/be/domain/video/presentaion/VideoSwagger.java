@@ -13,6 +13,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Tag(name = "비디오 API", description = "비디오(영상) 관련 API입니다.")
 public interface VideoSwagger {
 
+    @Operation(summary = "URL로 영상 조회", description = "유튜브 URL로 내 채널의 영상을 조회합니다.")
+    @GetMapping("/search")
+    ApiResponse<VideoResDTO.ReportVideoInfo> searchVideoByUrl(
+            @Parameter(description = "유튜브 영상 URL (URL 인코딩 필요)", example = "https%3A%2F%2Fyoutube.com%2Fwatch%3Fv%3DxxxxX")
+            @RequestParam("url") String url,
+            @Parameter(hidden = true) Member loginMember);
+
     @Operation(summary = "영상 정보 조회", description = "요청한 영상의 정보를 조회합니다.\n" +
             "응답 필드의 상세정보는 아래 [ Shemas - ReportVideoInfo ] 을 참고해주세요. (ctrl + f)")
     @GetMapping("/{video-id}")
