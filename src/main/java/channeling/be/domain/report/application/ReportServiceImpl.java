@@ -158,24 +158,23 @@ public class ReportServiceImpl implements ReportService {
             member.checkReportCredit(currentCount);
         }
 
-        // 요청 영상 존재 여부 확인
-        if (!videoRepository.existsById(videoId)) {
-            throw new VideoHandler(ErrorStatus._VIDEO_NOT_FOUND);
-        }
+        // 요청 영상 존재 및 소유권 확인
+        Video video = getOwnedVideo(videoId, member.getId());
 
-        // 요청 영상의 주인인지 확인
-        Video video = videoRepository.findByIdWithMemberId(videoId, member.getId())
-                .orElseThrow(() -> new VideoHandler(ErrorStatus._VIDEO_NOT_MEMBER));
+        // 동일 (영상, 기간) 리포트 처리
+        // - 아직 생성 중(PENDING)이면 중복 요청으로 거절
+        // - 생성 완료된 리포트면 삭제 후 재생성(REPLACED)
+        reportRepository.findByVideo_IdAndStartDateAndEndDate(videoId, startDate, endDate)
+                .ifPresent(existing -> {
+                    checkPending(existing);
+                    reportDeleteService.deleteExistingReport(existing, video, member, DeleteType.REPLACED);
+                });
 
-        // 직전(가장 최근) 리포트 조회 — 아직 생성 중(PENDING)이면 중복 요청 거절,
-        // 아니면 해당 리포트 ID를 AI 비교분석용 previousReportId로 사용
-        Report previousReport = reportRepository
+        // 직전(동일 기간 외 가장 최근) 리포트 ID — AI 비교분석용 previousReportId
+        Long previousReportId = reportRepository
                 .findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(videoId, member.getId())
+                .map(Report::getId)
                 .orElse(null);
-        if (previousReport != null) {
-            checkPending(previousReport);
-        }
-        Long previousReportId = previousReport != null ? previousReport.getId() : null;
 
         // redis에서 구글 토큰 가져오기 -> 2분 보다 적으면 에러 반환
         Long ttl = redisUtil.getGoogleAccessTokenExpire(member.getId());
@@ -212,6 +211,15 @@ public class ReportServiceImpl implements ReportService {
         return new ReportResDto.createReport(report.getId(), video.getId());
     }
 
+    // 영상 존재 및 소유권 확인 후 영상 반환
+    private Video getOwnedVideo(Long videoId, Long memberId) {
+        if (!videoRepository.existsById(videoId)) {
+            throw new VideoHandler(ErrorStatus._VIDEO_NOT_FOUND);
+        }
+        return videoRepository.findByIdWithMemberId(videoId, memberId)
+                .orElseThrow(() -> new VideoHandler(ErrorStatus._VIDEO_NOT_MEMBER));
+    }
+
     private Long countMonthlyReports(Member member) {
         LocalDateTime startOfMonth = LocalDate.now().withDayOfMonth(1).atStartOfDay();
         long logCount = reportLogRepository.countMonthlyReports(member.getId(), startOfMonth);
@@ -243,11 +251,7 @@ public class ReportServiceImpl implements ReportService {
     @Override
     @Transactional(readOnly = true)
     public ReportResDto.ReportListRes getReportListByVideo(Member member, Long videoId, int page, int size) {
-        if (!videoRepository.existsById(videoId)) {
-            throw new VideoHandler(ErrorStatus._VIDEO_NOT_FOUND);
-        }
-        videoRepository.findByIdWithMemberId(videoId, member.getId())
-                .orElseThrow(() -> new VideoHandler(ErrorStatus._VIDEO_NOT_MEMBER));
+        getOwnedVideo(videoId, member.getId());
 
         Pageable pageable = PageRequest.of(page - 1, size);
         Page<ReportRepository.ReportListItem> reportPage =

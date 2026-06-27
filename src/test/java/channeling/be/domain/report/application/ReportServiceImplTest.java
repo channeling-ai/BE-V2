@@ -2,6 +2,7 @@ package channeling.be.domain.report.application;
 
 import channeling.be.domain.channel.domain.repository.ChannelRepository;
 import channeling.be.domain.comment.domain.repository.CommentRepository;
+import channeling.be.domain.log.domain.DeleteType;
 import channeling.be.domain.member.domain.Member;
 import channeling.be.domain.member.domain.SubscriptionPlan;
 import channeling.be.domain.report.domain.Report;
@@ -98,20 +99,47 @@ class ReportServiceImplTest {
     // ── createReport ──────────────────────────────────────────────
 
     @Test
-    @DisplayName("직전 리포트가 아직 생성 중(PENDING)이면 리포트 생성 요청을 거절한다")
-    void createReport_previousReportPending_throws() {
+    @DisplayName("동일 (영상, 기간) 리포트가 아직 생성 중(PENDING)이면 리포트 생성 요청을 거절한다")
+    void createReport_samePeriodPending_throws() {
         Video video = Video.builder().id(1L).build();
-        Report previousReport = Report.builder().id(5L).video(video).build();
+        Report existing = Report.builder().id(5L).video(video).startDate(START_DATE).endDate(END_DATE).build();
 
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
-        given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
-                .willReturn(Optional.of(previousReport));
+        given(reportRepository.findByVideo_IdAndStartDateAndEndDate(1L, START_DATE, END_DATE))
+                .willReturn(Optional.of(existing));
         given(taskRepository.findByReportId(5L))
                 .willReturn(Optional.of(taskWithStatus(TaskStatus.PENDING, TaskStatus.PENDING, TaskStatus.COMPLETED)));
 
         assertThatThrownBy(() -> reportService.createReport(adminMember, 1L, START_DATE, END_DATE))
                 .isInstanceOf(ReportHandler.class);
+
+        verify(reportDeleteService, never()).deleteExistingReport(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("동일 (영상, 기간) 리포트가 생성 완료 상태면 삭제 후 새로 생성한다")
+    void createReport_sameCompletedPeriod_deletesAndRecreates() {
+        Video video = Video.builder().id(1L).build();
+        Report existing = Report.builder().id(5L).video(video).startDate(START_DATE).endDate(END_DATE).build();
+
+        given(videoRepository.existsById(1L)).willReturn(true);
+        given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
+        given(reportRepository.findByVideo_IdAndStartDateAndEndDate(1L, START_DATE, END_DATE))
+                .willReturn(Optional.of(existing));
+        given(taskRepository.findByReportId(5L))
+                .willReturn(Optional.of(taskWithStatus(TaskStatus.COMPLETED, TaskStatus.COMPLETED, TaskStatus.COMPLETED)));
+        given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
+                .willReturn(Optional.empty());
+        given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
+        given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
+        given(reportRepository.saveAndFlush(any())).willReturn(Report.builder().id(10L).video(video).build());
+        given(taskRepository.save(any())).willReturn(mock(Task.class));
+
+        reportService.createReport(adminMember, 1L, START_DATE, END_DATE);
+
+        verify(reportDeleteService).deleteExistingReport(existing, video, adminMember, DeleteType.REPLACED);
+        verify(reportRepository).saveAndFlush(any());
     }
 
     @Test
@@ -136,17 +164,17 @@ class ReportServiceImplTest {
     }
 
     @Test
-    @DisplayName("직전 리포트가 생성 완료 상태면 그 ID를 previousReportId로 Kafka에 전달한다")
+    @DisplayName("동일 기간 외 가장 최근 리포트 ID를 previousReportId로 Kafka에 전달한다")
     void createReport_passesLatestReportIdAsPrevious() {
         Video video = Video.builder().id(1L).build();
         Report previousReport = Report.builder().id(7L).video(video).build();
 
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
+        given(reportRepository.findByVideo_IdAndStartDateAndEndDate(1L, START_DATE, END_DATE))
+                .willReturn(Optional.empty());
         given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
                 .willReturn(Optional.of(previousReport));
-        given(taskRepository.findByReportId(7L))
-                .willReturn(Optional.of(taskWithStatus(TaskStatus.COMPLETED, TaskStatus.COMPLETED, TaskStatus.COMPLETED)));
         given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
         given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
         given(reportRepository.saveAndFlush(any())).willReturn(Report.builder().id(10L).video(video).build());

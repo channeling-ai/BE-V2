@@ -155,9 +155,9 @@ public class Report extends BaseEntity {
         if (seoSummary != null) this.seoSummary = seoSummary;
     }
 
-    public void updateAnalysis(String leaveAnalyze, String optimization, String retentionSummary) {
+    public void updateAnalysis(String leaveAnalyze, String optimization, String retentionGraph) {
         this.leaveAnalyze = leaveAnalyze;
         this.optimization = optimization;
-        this.retentionSummary = retentionSummary;
+        this.retentionGraph = retentionGraph;
     }
 }

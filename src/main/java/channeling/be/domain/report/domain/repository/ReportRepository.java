@@ -62,8 +62,11 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 	@Query("SELECT r FROM Report r WHERE r.video.channel.id = :channelId")
 	List<Report> findAllByChannelId(@Param("channelId") Long channelId);
 
-	// 영상+멤버의 가장 최근(직전) 리포트 1건 — 중복 생성 차단 및 AI 비교분석(previousReportId)용
+	// 영상+멤버의 가장 최근(직전) 리포트 1건 — AI 비교분석(previousReportId)용
 	Optional<Report> findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(Long videoId, Long memberId);
+
+	// 동일 (영상, 분석기간) 리포트 1건 — unique 제약상 최대 1건. 중복/재생성 처리용
+	Optional<Report> findByVideo_IdAndStartDateAndEndDate(Long videoId, java.time.LocalDate startDate, java.time.LocalDate endDate);
 
 	// 리포트 리스트 조회 — 필요한 컬럼만 프로젝션하여 페이징 조회
 	@Query(value = """
