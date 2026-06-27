@@ -4,7 +4,7 @@ import channeling.be.domain.auth.annotation.LoginMember;
 import channeling.be.domain.channel.presentation.dto.request.ChannelRequestDto;
 import channeling.be.domain.channel.presentation.dto.response.ChannelResponseDto;
 import channeling.be.domain.member.domain.Member;
-import channeling.be.domain.video.domain.VideoCategory;
+import channeling.be.domain.video.domain.VideoSortType;
 import channeling.be.domain.video.domain.VideoType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -26,8 +26,10 @@ public interface ChannelSwagger {
 		@LoginMember Member member,
 		@Parameter(description = "요청 채널 아이디 (로그인 성공 시 바디에 포함 되어 있습니다.)", example = "1")
 		@PathVariable("channel-id") Long channelId,
-		@Parameter(description = "Long,Short 여부")
-		@RequestParam(value = "type") VideoType type,
+		@Parameter(description = "영상 유형 필터 (ALL: 전체, LONG: 롱폼, SHORTS: 숏폼)")
+		@RequestParam(value = "type", defaultValue = "ALL") VideoType type,
+		@Parameter(description = "정렬 기준 (LATEST: 최신순, POPULAR: 인기순, DATE: 날짜순(오래된순))")
+		@RequestParam(value = "sort", defaultValue = "LATEST") VideoSortType sort,
 		@Parameter(description = "페이지 번호 (1부터 시작)", example = "1")
 		@RequestParam(defaultValue = "1") int page,
 		@Parameter(description = "페이지당 항목 수", example = "8")

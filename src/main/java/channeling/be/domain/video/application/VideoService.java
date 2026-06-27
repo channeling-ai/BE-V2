@@ -5,6 +5,7 @@ import channeling.be.domain.channel.domain.Channel;
 import channeling.be.domain.member.domain.Member;
 import channeling.be.domain.video.domain.Video;
 import channeling.be.domain.video.domain.VideoCategory;
+import channeling.be.domain.video.domain.VideoSortType;
 import channeling.be.domain.video.domain.VideoType;
 import channeling.be.domain.video.presentaion.VideoResDTO;
 import channeling.be.global.infrastructure.youtube.dto.model.YoutubeVideoBriefDTO;
@@ -29,6 +30,7 @@ public interface VideoService {
 	Page<VideoResDTO.VideoBrief> getChannelVideoListByType(
 		Long channelId,
 		VideoType type,
+		VideoSortType sort,
 		int page,
 		int size
 	);

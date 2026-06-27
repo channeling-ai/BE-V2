@@ -7,6 +7,7 @@ import channeling.be.domain.member.domain.Member;
 import channeling.be.domain.video.domain.Video;
 import channeling.be.domain.video.domain.VideoCategory;
 import channeling.be.domain.video.domain.VideoConverter;
+import channeling.be.domain.video.domain.VideoSortType;
 import channeling.be.domain.video.domain.VideoType;
 import channeling.be.domain.video.domain.repository.VideoRepository;
 import channeling.be.domain.video.presentaion.VideoResDTO;
@@ -40,13 +41,16 @@ public class VideoServiceImpl implements VideoService {
 	private final ChannelRepository channelRepository;
 
 	@Override
-	public Page<VideoResDTO.VideoBrief> getChannelVideoListByType(Long channelId, VideoType type ,int page, int size) {
-		Pageable pageable = PageRequest.of(page-1, size);
+	public Page<VideoResDTO.VideoBrief> getChannelVideoListByType(Long channelId, VideoType type, VideoSortType sort, int page, int size) {
+		Pageable pageable = PageRequest.of(page - 1, size, sort.toSort());
+
 		Page<Video> videos;
-		if(VideoType.SHORTS.equals(type)) {
-			videos=videoRepository.findByChannelIdAndVideoCategoryOrderByUploadDateDesc(channelId, VideoCategory.SHORTS, pageable);
-		} else{
-			videos=videoRepository.findByChannelIdAndVideoCategoryNotOrderByUploadDateDesc(channelId,VideoCategory.SHORTS,pageable);
+		if (VideoType.SHORTS.equals(type)) {
+			videos = videoRepository.findByChannelIdAndVideoCategory(channelId, VideoCategory.SHORTS, pageable);
+		} else if (VideoType.LONG.equals(type)) {
+			videos = videoRepository.findByChannelIdAndVideoCategoryNot(channelId, VideoCategory.SHORTS, pageable);
+		} else {
+			videos = videoRepository.findByChannelId(channelId, pageable);
 		}
 
 		return videos.map(VideoResDTO.VideoBrief::from);
@@ -59,7 +63,7 @@ public class VideoServiceImpl implements VideoService {
 		Pageable pageable = PageRequest.of(0, size, Sort.by(Sort.Direction.DESC, "uploadDate"));
 
 		Slice<Video> videos= (cursor==null)
-			? videoRepository.findByChannelIdAndVideoCategoryOrderByUploadDateDesc(channelId,type,pageable)
+			? videoRepository.findByChannelIdAndVideoCategory(channelId,type,pageable)
 			: videoRepository.findByChannelIdAndVideoCategoryAndUploadDateLessThanOrderByUploadDateDesc(channelId, type, cursor, pageable);
 
 		return videos.map(VideoResDTO.VideoBrief::from);
