@@ -10,13 +10,12 @@ import java.util.List;
 public class TrendKeywordResDTO {
 
     @Builder
-    public record TrendKeywordListDTO (
+    public record TrendKeywordListDTO(
         @Schema(description = "리포트 - 트랜드 키워드")
         List<TrendKeywordInfo> realTimeTrendKeywordList,
-        @Schema(description = "리포트 - 체널 키워드")
+        @Schema(description = "리포트 - 채널 키워드")
         List<TrendKeywordInfo> channelTrendKeywordInfoList
-    ){}
-
+    ) {}
 
     @Builder
     public record TrendKeywordInfo(
@@ -24,6 +23,12 @@ public class TrendKeywordResDTO {
         TrendKeywordType keywordType,
         String keyword,
         Integer score,
-        LocalDateTime createdAt
-    ){}
+        LocalDateTime startedAt,
+        LocalDateTime createdAt,
+        ScoreStatus scoreStatus
+    ) {}
+
+    public enum ScoreStatus {
+        UP, DOWN, SAME, NONE
+    }
 }

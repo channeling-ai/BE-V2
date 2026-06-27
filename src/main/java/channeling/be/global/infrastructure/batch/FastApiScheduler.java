@@ -17,8 +17,8 @@ public class FastApiScheduler {
 
     private final RestTemplate restTemplate;
 
-    // 매일 오전 2시에 호출
-    @Scheduled(cron = "0 0 2 * * ?")
+    // 매일 0시, 12시 (12시간 간격)
+    @Scheduled(cron = "0 0 0,12 * * ?")
     public void callFastApi() {
         String url = baseFastApiUrl + "/trend-keywords/real-time"; // FastAPI 주소
         try {

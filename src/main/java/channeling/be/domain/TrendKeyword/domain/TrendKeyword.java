@@ -34,4 +34,7 @@ public class TrendKeyword extends BaseEntity {
 
     @Column
     private LocalDateTime startedAt;
+
+    @Column
+    private Integer previousScore;
 }
