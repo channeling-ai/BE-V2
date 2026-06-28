@@ -34,8 +34,15 @@ public class S3Service {
     @Value("${s3.public-bucket}")
     private String publicBucketName;
 
-    @Value("${cloud.aws.region.static}")
-    private String region;
+    /**
+     * public 버킷에 업로드된 객체에 접근하기 위한 베이스 URL.
+     * 예시:
+     *   AWS: https://chaneling-public.s3.ap-northeast-2.amazonaws.com
+     *   OCI: https://<namespace>.compat.objectstorage.ap-chuncheon-1.oraclecloud.com/chaneling-public-dev
+     * key는 이 베이스 뒤에 "/{encoded-key}" 형태로 붙음.
+     */
+    @Value("${s3.public-url-base}")
+    private String publicUrlBase;
 
 
     /**
@@ -76,10 +83,7 @@ public class S3Service {
      * @return S3 객체의 public URL
      */
     public String getUrl(String key) {
-        return "https://" + publicBucketName
-                + ".s3." + region
-                + ".amazonaws.com/" +
-                URLEncoder.encode(key, StandardCharsets.UTF_8);
+        return publicUrlBase + "/" + URLEncoder.encode(key, StandardCharsets.UTF_8);
     }
 
     /**
@@ -130,8 +134,7 @@ public class S3Service {
      * @return S3 객체 키
      */
     private String extractKeyFromUrl(String url) {
-        String prefix = "https://" + publicBucketName + ".s3." +
-                region + ".amazonaws.com/";
+        String prefix = publicUrlBase + "/";
         return java.net.URLDecoder.decode(url.replace(prefix, ""), StandardCharsets.UTF_8);
     }
 
