@@ -1,10 +1,14 @@
 package channeling.be.domain.report.presentation;
 
+import channeling.be.domain.channel.domain.Channel;
 import channeling.be.domain.comment.domain.Comment;
 import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.report.domain.Report;
 import channeling.be.domain.task.domain.Task;
+import channeling.be.domain.video.domain.Video;
 
+import java.time.LocalDate;
+import java.time.Period;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -57,13 +61,28 @@ public class ReportConverter {
         );
     }
 
-    public static ReportResDto.AnalysisReport toAnalysis(Report report) {
+    private static String toUploadedAgo(LocalDate uploadDate) {
+        Period period = Period.between(uploadDate, LocalDate.now());
+        if (period.getYears() > 0)      return period.getYears() + "년 전";
+        if (period.getMonths() > 0)     return period.getMonths() + "개월 전";
+        if (period.getDays() >= 7)      return (period.getDays() / 7) + "주 전";
+        if (period.getDays() > 0)       return period.getDays() + "일 전";
+        return "오늘";
+    }
+
+    public static ReportResDto.AnalysisReport toAnalysis(Report report, Channel channel, Video video) {
         return new ReportResDto.AnalysisReport(
                 report.getId(),
+                new ReportResDto.AnalysisReport.VideoInfo(
+                        report.getTitle(),
+                        video.getVideoCategory(),
+                        channel.getName(),
+                        report.getUpdatedAt(),
+                        toUploadedAgo(video.getUploadDate().toLocalDate())
+                ),
+                report.getRetentionGraph(),
                 report.getLeaveAnalyze(),
-                report.getOptimization(),
-                report.getRetentionSummary(),
-                report.getSeoSummary()
+                report.getOptimization()
         );
     }
 }

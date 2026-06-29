@@ -186,7 +186,7 @@ public class ReportServiceImpl implements ReportService {
             String googleAccessToken = redisUtil.getGoogleAccessToken(member.getId());
 
             // Report, Task 생성 (DB 소유권 Spring)
-            Report report = reportRepository.save(Report.builder().video(video).build());
+            Report report = reportRepository.save(Report.builder().video(video).title(video.getTitle()).build());
             Task task = taskRepository.save(Task.builder()
                     .report(report)
                     .overviewStatus(TaskStatus.PENDING)
