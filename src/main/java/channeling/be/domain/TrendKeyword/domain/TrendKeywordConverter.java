@@ -11,30 +11,29 @@ public class TrendKeywordConverter {
             List<TrendKeyword> realTimeKeywords,
             List<TrendKeyword> channelKeywords
     ) {
-        List<TrendKeywordResDTO.TrendKeywordInfo> realTimeList = realTimeKeywords.stream()
-                .map(TrendKeywordConverter::toTrendKeywordInfo)
-                .collect(Collectors.toList());
-
-        List<TrendKeywordResDTO.TrendKeywordInfo> channelList = channelKeywords.stream()
-                .map(TrendKeywordConverter::toTrendKeywordInfo)
-                .collect(Collectors.toList());
-
         return TrendKeywordResDTO.TrendKeywordListDTO.builder()
-                .realTimeTrendKeywordList(realTimeList)
-                .channelTrendKeywordInfoList(channelList)
+                .realTimeTrendKeywordList(realTimeKeywords.stream().map(TrendKeywordConverter::toTrendKeywordInfo).collect(Collectors.toList()))
+                .channelTrendKeywordInfoList(channelKeywords.stream().map(TrendKeywordConverter::toTrendKeywordInfo).collect(Collectors.toList()))
                 .build();
     }
 
-    /**
-     * 공통 변환 로직
-     */
     private static TrendKeywordResDTO.TrendKeywordInfo toTrendKeywordInfo(TrendKeyword trendKeyword) {
         return TrendKeywordResDTO.TrendKeywordInfo.builder()
                 .trendKeywordId(trendKeyword.getId())
                 .keywordType(trendKeyword.getKeywordType())
                 .keyword(trendKeyword.getKeyword())
                 .score(trendKeyword.getScore())
+                .startedAt(trendKeyword.getStartedAt())
                 .createdAt(trendKeyword.getCreatedAt())
+                .scoreStatus(resolveScoreStatus(trendKeyword.getScore(), trendKeyword.getPreviousScore()))
                 .build();
+    }
+
+    private static TrendKeywordResDTO.ScoreStatus resolveScoreStatus(Integer score, Integer previousScore) {
+        if (previousScore == null) return TrendKeywordResDTO.ScoreStatus.NONE;
+        int diff = score - previousScore;
+        if (diff > 0) return TrendKeywordResDTO.ScoreStatus.UP;
+        if (diff < 0) return TrendKeywordResDTO.ScoreStatus.DOWN;
+        return TrendKeywordResDTO.ScoreStatus.SAME;
     }
 }

@@ -3,10 +3,10 @@ package channeling.be.domain.TrendKeyword.domain;
 
 import channeling.be.domain.channel.domain.Channel;
 import channeling.be.domain.common.BaseEntity;
-import channeling.be.domain.report.domain.Report;
-import channeling.be.domain.video.domain.Video;
 import jakarta.persistence.*;
 import lombok.*;
+
+import java.time.LocalDateTime;
 
 @Entity
 @Getter
@@ -24,13 +24,17 @@ public class TrendKeyword extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    TrendKeywordType keywordType; // 트렌드 타입
+    TrendKeywordType keywordType;
 
-    @Column(nullable = false, length = 50)
-    String keyword; // 키워드
+    @Column(nullable = false, length = 255)
+    String keyword;
 
     @Column(nullable = false)
-    Integer score; // 점수
+    Integer score;
 
+    @Column
+    private LocalDateTime startedAt;
 
+    @Column
+    private Integer previousScore;
 }

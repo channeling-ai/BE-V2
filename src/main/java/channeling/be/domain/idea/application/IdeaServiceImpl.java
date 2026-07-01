@@ -1,6 +1,5 @@
 package channeling.be.domain.idea.application;
 
-import channeling.be.domain.auth.domain.CustomUserDetails;
 import channeling.be.domain.channel.domain.Channel;
 import channeling.be.domain.channel.domain.repository.ChannelRepository;
 import channeling.be.domain.idea.domain.Idea;
@@ -28,8 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.Date;
 import java.util.List;
 
 import static channeling.be.response.code.status.ErrorStatus.*;
@@ -46,8 +43,6 @@ public class IdeaServiceImpl implements IdeaService {
     private final IdeaLogRepository ideaLogRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-    private final int IDEA_CURSOR_SIZE = 12;
-    private final ZoneId timeZone = ZoneId.of("Asia/Seoul"); // DB 시간 기준
 
     @Override
     @Transactional
@@ -121,36 +116,26 @@ public class IdeaServiceImpl implements IdeaService {
         return llmServerUtil.createIdeas(dto, channel);
     }
 
-    // 아이디어 페이지 - 채널 기반 아이디어 목록 조회
-    // 로그인 시점 이후 생성된 아이디어 목록 확인 가능 (북마크 아이디어는 북마크 페이지에서 확인)
     @Override
-    public IdeaResDto.IdeaCursorRes getIdeas(Long cursorId,
-                                             LocalDateTime cursorTime,
-                                             CustomUserDetails loginMember) {
+    public IdeaResDto.IdeaListRes getIdeas(int page, int size, String sort, String keyword, Member loginMember) {
+        Sort direction = "oldest".equals(sort)
+                ? Sort.by(Sort.Direction.ASC, "createdAt", "id")
+                : Sort.by(Sort.Direction.DESC, "createdAt", "id");
+        Pageable pageable = PageRequest.of(page - 1, size, direction);
 
-        Channel channel = channelRepository.findByMember(loginMember.getMember())
-                .orElseThrow(() -> new IdeaHandler(_CHANNEL_NOT_FOUND));
-
-        LocalDateTime loginAt = convertToLocalDateTime(loginMember.getLoginTime());
-        Pageable page = PageRequest.of(0, IDEA_CURSOR_SIZE);
-
-        List<Idea> ideas = (cursorId == null || cursorTime == null)
-                ? ideaRepository.findByIdeaFirstCursor(loginAt, channel.getId(), page)
-                : ideaRepository.findByIdeaAfterCursor(loginAt, channel.getId(), cursorId, cursorTime, page);
-
-        boolean hasNext = ideas.size() > IDEA_CURSOR_SIZE;
-        if (hasNext) {
-            ideas = ideas.subList(0, IDEA_CURSOR_SIZE);
-        }
-
-        return IdeaConverter.toIdeaCursor(ideas, hasNext);
+        String normalizedKeyword = (keyword == null || keyword.isBlank()) ? "" : keyword.trim();
+        Page<Idea> ideas = ideaRepository.searchIdeas(loginMember.getId(), normalizedKeyword, pageable);
+        return IdeaConverter.toIdeaListRes(ideas, page, size);
     }
 
-    // 로그인 시각 Date -> LocalDateTime 변환
-    private LocalDateTime convertToLocalDateTime(Date date) {
-        return date.toInstant()
-                .atZone(timeZone)
-                .toLocalDateTime();
+    @Override
+    public IdeaResDto.IdeaDetailRes getIdeaDetail(Long ideaId, Member loginMember) {
+        Idea idea = ideaRepository.findWithVideoChannelMemberById(ideaId)
+                .orElseThrow(() -> new IdeaHandler(_IDEA_NOT_FOUND));
+        if (!idea.getChannel().getMember().getId().equals(loginMember.getId())) {
+            throw new IdeaHandler(_IDEA_NOT_MEMBER);
+        }
+        return IdeaConverter.toIdeaDetailRes(idea);
     }
 
     private Long countMonthlyIdeas(Member member) {

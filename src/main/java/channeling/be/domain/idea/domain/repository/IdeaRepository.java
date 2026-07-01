@@ -49,33 +49,23 @@ public interface IdeaRepository extends JpaRepository<Idea, Long> {
     List<Idea> findByMemberWithoutBookmarked(@Param("memberId") Long memberId);
 
 
-    @Query("""
-    SELECT i
-    FROM Idea i
-    JOIN i.channel c
-    WHERE i.createdAt > :loginTime
-    AND c.id = :channelId
-    ORDER BY i.createdAt DESC, i.id DESC
+    @Query(value = """
+    SELECT i FROM Idea i
+    WHERE i.channel.member.id = :memberId
+      AND ( i.title   LIKE CONCAT('%', :keyword, '%')
+            OR i.content LIKE CONCAT('%', :keyword, '%')
+            OR i.hashTag LIKE CONCAT('%', :keyword, '%') )
+    """,
+    countQuery = """
+    SELECT COUNT(i) FROM Idea i
+    WHERE i.channel.member.id = :memberId
+      AND ( i.title   LIKE CONCAT('%', :keyword, '%')
+            OR i.content LIKE CONCAT('%', :keyword, '%')
+            OR i.hashTag LIKE CONCAT('%', :keyword, '%') )
     """)
-    List<Idea> findByIdeaFirstCursor(@Param("loginTime") LocalDateTime loginTime,
-                                     @Param("channelId") Long channelId,
-                                     Pageable pageable);
-
-    @Query("""
-    SELECT i
-    FROM Idea i
-    JOIN i.channel c
-    WHERE i.createdAt > :loginTime
-    AND c.id = :channelId 
-    AND (i.createdAt < :cursorTime 
-        OR (i.createdAt = :cursorTime AND i.id < :cursorId))
-    ORDER BY i.createdAt DESC, i.id DESC
-    """)
-    List<Idea> findByIdeaAfterCursor(@Param("loginTime") LocalDateTime loginTime,
-                                     @Param("channelId") Long channelId,
-                                     @Param("cursorId") Long cursorId,
-                                     @Param("cursorTime") LocalDateTime cursorTime,
-                                     Pageable pageable);
+    Page<Idea> searchIdeas(@Param("memberId") Long memberId,
+                           @Param("keyword") String keyword,
+                           Pageable pageable);
 
     @Query("""
 	SELECT COUNT(i)
