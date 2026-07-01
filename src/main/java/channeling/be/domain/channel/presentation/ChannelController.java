@@ -7,6 +7,7 @@ import channeling.be.domain.report.application.ReportService;
 import channeling.be.domain.report.presentation.dto.ReportResDTO;
 import channeling.be.domain.video.application.VideoService;
 import channeling.be.domain.video.domain.VideoCategory;
+import channeling.be.domain.video.domain.VideoSortType;
 import channeling.be.domain.video.domain.VideoType;
 import channeling.be.domain.video.presentaion.VideoResDTO;
 import channeling.be.response.exception.handler.ApiResponse;
@@ -40,11 +41,12 @@ public class ChannelController implements ChannelSwagger{
 	public ApiResponse<ChannelResDTO.ChannelVideoList> getChannelVideos(
 		@LoginMember Member member,
 		@PathVariable("channel-id") Long channelId,
-		@RequestParam(value = "type") VideoType type,
+		@RequestParam(value = "type", defaultValue = "ALL") VideoType type,
+		@RequestParam(value = "sort", defaultValue = "LATEST") VideoSortType sort,
 		@RequestParam(value = "page", defaultValue = "1") int page,
 		@RequestParam(value = "size", defaultValue = "8") int size) {
-		channelService.validateChannelByIdAndMember(channelId,member);
-		Page<VideoResDTO.VideoBrief> videoBriefPage = videoService.getChannelVideoListByType(channelId,type,page, size);
+		channelService.validateChannelByIdAndMember(channelId, member);
+		Page<VideoResDTO.VideoBrief> videoBriefPage = videoService.getChannelVideoListByType(channelId, type, sort, page, size);
 		return ApiResponse.onSuccess(ChannelConverter.toChannelVideoList(channelId, videoBriefPage));
 	}
 

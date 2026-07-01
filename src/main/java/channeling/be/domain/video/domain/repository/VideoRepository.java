@@ -17,11 +17,11 @@ import java.util.Optional;
 
 public interface VideoRepository extends JpaRepository<Video, Long> {
 
-	Slice<Video> findByChannelIdAndVideoCategory(Long channelId, VideoCategory videoCategory, Pageable pageable);
+	Page<Video> findByChannelIdAndVideoCategory(Long channelId, VideoCategory type, Pageable pageable);
 
-	Page<Video> findByChannelIdAndVideoCategoryOrderByUploadDateDesc(Long channelId, VideoCategory type, Pageable pageable);
+	Page<Video> findByChannelIdAndVideoCategoryNot(Long channelId, VideoCategory type, Pageable pageable);
 
-	Page<Video> findByChannelIdAndVideoCategoryNotOrderByUploadDateDesc(Long channelId, VideoCategory type, Pageable pageable);
+	Page<Video> findByChannelId(Long channelId, Pageable pageable);
 
 	Slice<Video> findByChannelIdAndVideoCategoryAndUploadDateLessThanOrderByUploadDateDesc(Long channelId, VideoCategory type, LocalDateTime cursor, Pageable pageable);
 
