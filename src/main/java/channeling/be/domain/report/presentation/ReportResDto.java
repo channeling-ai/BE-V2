@@ -2,11 +2,14 @@ package channeling.be.domain.report.presentation;
 
 import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.task.domain.TaskStatus;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import channeling.be.domain.video.domain.VideoCategory;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonRawValue;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -118,5 +121,23 @@ public class ReportResDto {
                 ) {}
     }
 
+
+    public record ReportItem(
+        Long reportId,
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")
+        LocalDateTime createdAt,
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+        LocalDate startDate,
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+        LocalDate endDate
+    ) {}
+
+    public record ReportListRes(
+        long totalReportCount,
+        int page,
+        int size,
+        boolean hasNext,
+        List<ReportItem> reportList
+    ) {}
 
 }

@@ -16,8 +16,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
+import java.util.function.Consumer;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,10 +49,18 @@ class ReportKafkaEventListenerTest {
     @Mock
     private NewTopic analysisTopic;
 
+    @Mock
+    private TransactionTemplate transactionTemplate;
+
     @BeforeEach
     void setUp() {
         lenient().when(overviewTopic.name()).thenReturn("overview-topic-v2");
         lenient().when(analysisTopic.name()).thenReturn("analysis-topic-v2");
+        lenient().doAnswer(inv -> {
+            Consumer<?> consumer = inv.getArgument(0);
+            consumer.accept(null);
+            return null;
+        }).when(transactionTemplate).executeWithoutResult(any());
     }
 
     private ReportKafkaEvent buildEvent(Long taskId, Long reportId, LocalDate startDate, LocalDate endDate, Long previousReportId) {

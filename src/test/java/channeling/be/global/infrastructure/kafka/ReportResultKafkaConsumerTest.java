@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
@@ -112,6 +113,7 @@ class ReportResultKafkaConsumerTest {
                 """;
 
         given(taskRepository.findByIdFetchWithReportAndMember(10L)).willReturn(Optional.of(task));
+        given(commentRepository.existsByReportId(any())).willReturn(false);
 
         consumer.consume(buildMessage("overview", true, resultJson));
 
@@ -163,6 +165,7 @@ class ReportResultKafkaConsumerTest {
                 """;
 
         given(taskRepository.findByIdFetchWithReportAndMember(10L)).willReturn(Optional.of(task));
+        given(commentRepository.existsByReportId(any())).willReturn(false);
 
         consumer.consume(buildMessage("overview", true, resultJson));
 
@@ -255,6 +258,7 @@ class ReportResultKafkaConsumerTest {
                 """;
 
         given(taskRepository.findByIdFetchWithReportAndMember(10L)).willReturn(Optional.of(task));
+        given(commentRepository.existsByReportId(any())).willReturn(false);
 
         consumer.consume(buildMessage("overview", true, resultJson));
 
@@ -264,8 +268,8 @@ class ReportResultKafkaConsumerTest {
     }
 
     @Test
-    @DisplayName("overview 저장 중 예외가 발생하면 success=false 이벤트가 발행되고 완료 처리되지 않는다")
-    void consume_overviewSuccess_saveFails_publishesFailureEvent() throws Exception {
+    @DisplayName("overview 저장 중 예외가 발생하면 RuntimeException이 전파된다")
+    void consume_overviewSuccess_saveFails_throwsException() throws Exception {
         String resultJson = """
                 {
                   "summary": [],
@@ -291,13 +295,13 @@ class ReportResultKafkaConsumerTest {
                 """;
 
         given(taskRepository.findByIdFetchWithReportAndMember(10L)).willReturn(Optional.of(task));
+        given(commentRepository.existsByReportId(any())).willReturn(false);
         given(commentRepository.saveAll(any())).willThrow(new RuntimeException("DB 저장 실패"));
 
-        consumer.consume(buildMessage("overview", true, resultJson));
+        assertThatThrownBy(() -> consumer.consume(buildMessage("overview", true, resultJson)))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("분석 결과 처리 실패");
 
-        ArgumentCaptor<RedisPublishEvent> captor = ArgumentCaptor.forClass(RedisPublishEvent.class);
-        verify(eventPublisher).publishEvent(captor.capture());
-        assertThat(captor.getValue().success()).isFalse();
         verify(taskRepository, never()).completeOverviewStatus(anyLong());
     }
 }

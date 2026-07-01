@@ -7,8 +7,13 @@ import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.time.LocalDate;
+
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
+@Table(uniqueConstraints = @UniqueConstraint(
+        name = "uq_report_video_start_end",
+        columnNames = {"video_id", "start_date", "end_date"}))
 @Getter
 @Builder
 @AllArgsConstructor
@@ -104,15 +109,15 @@ public class Report extends BaseEntity {
     @Column(columnDefinition = "jsonb")
     private String seoSummary;
 
+    @Column
+    private LocalDate startDate;
+
+    @Column
+    private LocalDate endDate;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private String retentionGraph; // 시청 유지율 그래프 (10포인트 JSON 배열)
-
-    public void updateAnalysis(String leaveAnalyze, String optimization, String retentionGraph) {
-        this.leaveAnalyze = leaveAnalyze;
-        this.optimization = optimization;
-        this.retentionGraph = retentionGraph;
-    }
 
     public void updateOverview(String summary,
                                Long view, Double viewChannelAvg,
@@ -148,5 +153,11 @@ public class Report extends BaseEntity {
         if (commentSummary != null) this.commentSummary = commentSummary;
         if (overviewSummary != null) this.overviewSummary = overviewSummary;
         if (seoSummary != null) this.seoSummary = seoSummary;
+    }
+
+    public void updateAnalysis(String leaveAnalyze, String optimization, String retentionGraph) {
+        this.leaveAnalyze = leaveAnalyze;
+        this.optimization = optimization;
+        this.retentionGraph = retentionGraph;
     }
 }

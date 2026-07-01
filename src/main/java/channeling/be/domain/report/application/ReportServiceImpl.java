@@ -8,6 +8,7 @@ import channeling.be.domain.log.domain.DeleteType;
 import channeling.be.domain.log.repository.ReportLogRepository;
 import channeling.be.domain.member.domain.Member;
 import channeling.be.domain.member.domain.SubscriptionPlan;
+import channeling.be.domain.member.domain.repository.MemberRepository;
 import channeling.be.domain.report.domain.PageType;
 import channeling.be.domain.report.domain.Report;
 import channeling.be.domain.report.domain.repository.ReportRepository;
@@ -26,12 +27,14 @@ import channeling.be.global.infrastructure.kafka.dto.producer.ReportPublishComma
 import channeling.be.global.infrastructure.redis.RedisUtil;
 import channeling.be.response.code.status.ErrorStatus;
 import channeling.be.response.exception.handler.ChannelHandler;
+import channeling.be.response.exception.handler.MemberHandler;
 import channeling.be.response.exception.handler.ReportHandler;
 import channeling.be.response.exception.handler.TaskHandler;
 import channeling.be.response.exception.handler.VideoHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -56,6 +59,7 @@ public class ReportServiceImpl implements ReportService {
     private final ChannelRepository channelRepository;
     private final ReportLogRepository reportLogRepository;
     private final KafkaMessageProducer kafkaMessageProducer;
+    private final MemberRepository memberRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -145,64 +149,75 @@ public class ReportServiceImpl implements ReportService {
     @Transactional
     public ReportResDto.createReport createReport(Member member, Long videoId, LocalDate startDate, LocalDate endDate) {
 
-        // Redis를 이용한 중복 클릭(Race Condition) 방지 (5초 락)
-        String lockKey = generateLockKey(member.getId(), videoId);
-        checkRaceCondition(lockKey);
-
-        try {
-            // 이번달 멤버가 분석한 리포트 개수 조회
-            if (!member.getPlan().equals(SubscriptionPlan.ADMIN)) {
-                long currentCount = this.countMonthlyReports(member);
-                member.checkReportCredit(currentCount);
-            }
-
-            // 요청 영상 존재 여부 확인
-            if (!videoRepository.existsById(videoId)) {
-                throw new VideoHandler(ErrorStatus._VIDEO_NOT_FOUND);
-            }
-
-            // 요청 영상의 주인인지 확인
-            Video video = videoRepository.findByIdWithMemberId(videoId, member.getId())
-                    .orElseThrow(() -> new VideoHandler(ErrorStatus._VIDEO_NOT_MEMBER));
-
-            // 멤버와 영상으로 기존에 분석했던 리포트가 존재하는 지 조회
-            Optional<Report> optionalReport = reportRepository.findByVideoAndMember(video.getId(), member.getId());
-
-            // 기존 리포트 ID 저장 (AI 비교 분석용)
-            Long previousReportId = optionalReport.map(Report::getId).orElse(null);
-
-            // 기존 리포트 존재 시 (1) 현재 생성 중 여부 확인 (2) 삭제
-            optionalReport.ifPresent(report -> {
-                checkPending(report);
-                reportDeleteService.deleteExistingReport(report, video, member, DeleteType.REPLACED);
-            });
-
-            // redis에서 구글 토큰 가져오기 -> 2분 보다 적으면 에러 반환
-            Long ttl = redisUtil.getGoogleAccessTokenExpire(member.getId());
-            log.info("리포트 분석 전, 구글 토큰 TTL (초): {}", ttl);
-            if (ttl <= 120) {
-                throw new ReportHandler(ErrorStatus._TOKEN_EXPIRED);
-            }
-            String googleAccessToken = redisUtil.getGoogleAccessToken(member.getId());
-
-            // Report, Task 생성 (DB 소유권 Spring)
-            Report report = reportRepository.save(Report.builder().video(video).title(video.getTitle()).build());
-            Task task = taskRepository.save(Task.builder()
-                    .report(report)
-                    .overviewStatus(TaskStatus.PENDING)
-                    .analysisStatus(TaskStatus.PENDING)
-                    .ideaStatus(TaskStatus.COMPLETED)
-                    .build());
-
-            // Kafka 메시지 발행 — 트랜잭션 커밋 후 전송
-            kafkaMessageProducer.sendReportMessagesAfterCommit(new ReportPublishCommand(
-                    task.getId(), report.getId(), googleAccessToken, member.getId(), startDate, endDate, previousReportId
-            ));
-
-            return new ReportResDto.createReport(report.getId(), video.getId());
-        } finally {
-            redisUtil.deleteData(lockKey);
+        // 이번달 멤버가 분석한 리포트 개수 조회
+        if (!member.getPlan().equals(SubscriptionPlan.ADMIN)) {
+            // 멤버 행 비관적 락 — count→검증→생성을 멤버 단위로 직렬화하여 월 한도 TOCTOU 방지
+            memberRepository.findByIdForUpdate(member.getId())
+                    .orElseThrow(() -> new MemberHandler(ErrorStatus._MEMBER_NOT_FOUND));
+            long currentCount = this.countMonthlyReports(member);
+            member.checkReportCredit(currentCount);
         }
+
+        // 요청 영상 존재 및 소유권 확인
+        Video video = getOwnedVideo(videoId, member.getId());
+
+        // 동일 (영상, 기간) 리포트 처리
+        // - 아직 생성 중(PENDING)이면 중복 요청으로 거절
+        // - 생성 완료된 리포트면 삭제 후 재생성(REPLACED)
+        reportRepository.findByVideo_IdAndStartDateAndEndDate(videoId, startDate, endDate)
+                .ifPresent(existing -> {
+                    checkPending(existing);
+                    reportDeleteService.deleteExistingReport(existing, video, member, DeleteType.REPLACED);
+                });
+
+        // 직전(동일 기간 외 가장 최근) 리포트 ID — AI 비교분석용 previousReportId
+        Long previousReportId = reportRepository
+                .findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(videoId, member.getId())
+                .map(Report::getId)
+                .orElse(null);
+
+        // redis에서 구글 토큰 가져오기 -> 2분 보다 적으면 에러 반환
+        Long ttl = redisUtil.getGoogleAccessTokenExpire(member.getId());
+        log.info("리포트 분석 전, 구글 토큰 TTL (초): {}", ttl);
+        if (ttl <= 120) {
+            throw new ReportHandler(ErrorStatus._TOKEN_EXPIRED);
+        }
+        String googleAccessToken = redisUtil.getGoogleAccessToken(member.getId());
+
+        // Report, Task 생성 (DB 소유권 Spring)
+        // (video, startDate, endDate) unique 제약 위반 시 = 동일 기간 리포트 동시 생성 → 중복 요청으로 거절
+        Report report;
+        try {
+            report = reportRepository.saveAndFlush(Report.builder()
+                    .video(video)
+                    .startDate(startDate)
+                    .endDate(endDate)
+                    .build());
+        } catch (DataIntegrityViolationException e) {
+            throw new ReportHandler(ErrorStatus._REPORT_ALREADY_GENERATING);
+        }
+        Task task = taskRepository.save(Task.builder()
+                .report(report)
+                .overviewStatus(TaskStatus.PENDING)
+                .analysisStatus(TaskStatus.PENDING)
+                .ideaStatus(TaskStatus.COMPLETED)
+                .build());
+
+        // Kafka 메시지 발행 — 트랜잭션 커밋 후 전송
+        kafkaMessageProducer.sendReportMessagesAfterCommit(new ReportPublishCommand(
+                task.getId(), report.getId(), googleAccessToken, member.getId(), startDate, endDate, previousReportId
+        ));
+
+        return new ReportResDto.createReport(report.getId(), video.getId());
+    }
+
+    // 영상 존재 및 소유권 확인 후 영상 반환
+    private Video getOwnedVideo(Long videoId, Long memberId) {
+        if (!videoRepository.existsById(videoId)) {
+            throw new VideoHandler(ErrorStatus._VIDEO_NOT_FOUND);
+        }
+        return videoRepository.findByIdWithMemberId(videoId, memberId)
+                .orElseThrow(() -> new VideoHandler(ErrorStatus._VIDEO_NOT_MEMBER));
     }
 
     private Long countMonthlyReports(Member member) {
@@ -210,20 +225,6 @@ public class ReportServiceImpl implements ReportService {
         long logCount = reportLogRepository.countMonthlyReports(member.getId(), startOfMonth);
         long reportCount = reportRepository.countMonthlyReports(member.getId(), startOfMonth);
         return logCount + reportCount;
-    }
-
-    // 레이스 컨디션 방지
-    private void checkRaceCondition(String lockKey) {
-        Boolean isLocked = redisUtil.setIfAbsent(lockKey, "LOCKED", 5L);
-
-        if (isLocked == null || !isLocked) {
-            throw new ReportHandler(ErrorStatus._REPORT_ALREADY_GENERATING);
-        }
-    }
-
-    // lock key
-    private String generateLockKey(Long memberId, Long videoId) {
-        return "REPORT_CREATE_LOCK:" + memberId + ":" + videoId;
     }
 
     // 기존 리포트가 존재한다면, 현재 생성 중(PENDING)인지 확인
@@ -245,5 +246,16 @@ public class ReportServiceImpl implements ReportService {
         return task.getOverviewStatus() == TaskStatus.PENDING ||
                 task.getAnalysisStatus() == TaskStatus.PENDING ||
                 task.getIdeaStatus() == TaskStatus.PENDING;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ReportResDto.ReportListRes getReportListByVideo(Member member, Long videoId, int page, int size) {
+        getOwnedVideo(videoId, member.getId());
+
+        Pageable pageable = PageRequest.of(page - 1, size);
+        Page<ReportRepository.ReportListItem> reportPage =
+                reportRepository.findReportListByVideoAndMember(videoId, member.getId(), pageable);
+        return ReportConverter.toReportListRes(reportPage, page, size);
     }
 }

@@ -4,7 +4,9 @@ import channeling.be.domain.channel.domain.Channel;
 import channeling.be.domain.comment.domain.Comment;
 import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.report.domain.Report;
+import channeling.be.domain.report.domain.repository.ReportRepository;
 import channeling.be.domain.task.domain.Task;
+import org.springframework.data.domain.Page;
 import channeling.be.domain.video.domain.Video;
 
 import java.time.LocalDate;
@@ -83,6 +85,25 @@ public class ReportConverter {
                 report.getRetentionGraph(),
                 report.getLeaveAnalyze(),
                 report.getOptimization()
+        );
+    }
+
+    public static ReportResDto.ReportListRes toReportListRes(
+            Page<ReportRepository.ReportListItem> reportPage, int page, int size) {
+        List<ReportResDto.ReportItem> items = reportPage.getContent().stream()
+                .map(r -> new ReportResDto.ReportItem(
+                        r.getReportId(),
+                        r.getCreatedAt(),
+                        r.getStartDate(),
+                        r.getEndDate()
+                ))
+                .toList();
+        return new ReportResDto.ReportListRes(
+                reportPage.getTotalElements(),
+                page,
+                size,
+                reportPage.hasNext(),
+                items
         );
     }
 }
