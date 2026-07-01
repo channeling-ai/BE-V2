@@ -3,9 +3,13 @@ package channeling.be.domain.report.presentation;
 import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.task.domain.TaskStatus;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import channeling.be.domain.video.domain.VideoCategory;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRawValue;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -64,6 +68,7 @@ public class ReportResDto {
         Integer revisit,
 
         @Schema(description = "개요-영상요약 (JSON 배열 문자열)")
+        @JsonRawValue
         String summary,
 
         @Schema(description = "총 댓글 수")
@@ -85,23 +90,37 @@ public class ReportResDto {
         @Schema(description = "조언 비율")
         Double adviceCommentPercent,
         @Schema(description = "카테고리별 댓글 요약 JSON")
+        @JsonRawValue
         String commentSummary,
         @Schema(description = "overview 요약 JSON")
+        @JsonRawValue
         String overviewSummary
     ) {}
 
     public record AnalysisReport (
         @Schema(description = "리포트 ID (기본키)")
-        Long reportId,
-        @Schema(description = "분석-시청자이탈분석")
-        String leaveAnalyze,
-        @Schema(description = "분석-알고리즘최적화")
-        String optimization,
-        @Schema(description = "retention 요약 JSON")
-        String retentionSummary,
-        @Schema(description = "seo 요약 JSON")
-        String seoSummary
-    ) {}
+        @JsonProperty("reportId") Long reportId,
+        @Schema(description = "채널 및 영상 정보")
+        @JsonProperty("videoInfo") VideoInfo videoInfo,
+        @Schema(description = "시청률 그래프 정보")
+        @JsonRawValue
+        @JsonProperty("retentionGraph") String retentionGraph,
+        @Schema(description = "시청자 분석")
+        @JsonRawValue
+        @JsonProperty("viewerRetentionAnalysis") String viewerRetentionAnalysis,
+        @Schema(description = "알고리즘 최적화")
+        @JsonRawValue
+        @JsonProperty("algorithmOptimization") String algorithmOptimization
+    ) {
+        public record VideoInfo(
+                @JsonProperty("title") String title,
+                @JsonProperty("type") VideoCategory type,
+                @JsonProperty("channel") String channelName,
+                @JsonProperty("updatedAt") LocalDateTime updatedAt,
+                @JsonProperty("uploadedAgo") String uploadedAgo
+                ) {}
+    }
+
 
     public record ReportItem(
         Long reportId,
