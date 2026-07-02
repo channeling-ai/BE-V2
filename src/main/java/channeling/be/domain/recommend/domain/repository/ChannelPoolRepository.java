@@ -10,4 +10,6 @@ public interface ChannelPoolRepository extends JpaRepository<ChannelPool, Long> 
     Optional<ChannelPool> findByYoutubeChannelId(String youtubeChannelId);
 
     List<ChannelPool> findBySubscriberCountIsNull();
+
+    List<ChannelPool> findByIsLeaderTrue();
 }

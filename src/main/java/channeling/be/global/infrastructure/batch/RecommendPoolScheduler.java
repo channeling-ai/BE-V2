@@ -25,4 +25,16 @@ public class RecommendPoolScheduler {
             log.error("[추천배치] 실패 - {}", e.getMessage(), e);
         }
     }
+
+    // 매일 6시: 리더 채널 최신영상 수집 (체급분류 이후)
+    @Scheduled(cron = "0 0 6 * * ?")
+    public void collectLeaders() {
+        try {
+            log.info("[추천배치-리더] 시작");
+            recommendPoolService.collectLeaders();
+            log.info("[추천배치-리더] 완료");
+        } catch (Exception e) {
+            log.error("[추천배치-리더] 실패 - {}", e.getMessage(), e);
+        }
+    }
 }

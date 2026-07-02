@@ -30,4 +30,26 @@ public class RecommendResDTO {
     public static List<RivalVideo> from(List<PoolVideo> videos) {
         return videos.stream().map(RivalVideo::from).toList();
     }
+
+    @Builder
+    public record LeaderVideo(
+        Long poolVideoId, String youtubeVideoId, String title, String thumbnail,
+        LocalDateTime publishedAt, String channelTitle, String channelThumbnail
+    ) {
+        public static LeaderVideo from(PoolVideo v) {
+            return LeaderVideo.builder()
+                .poolVideoId(v.getId())
+                .youtubeVideoId(v.getYoutubeVideoId())
+                .title(v.getTitle())
+                .thumbnail(v.getThumbnail())
+                .publishedAt(v.getPublishedAt())
+                .channelTitle(v.getChannelPool().getChannelTitle())
+                .channelThumbnail(v.getChannelPool().getThumbnail())
+                .build();
+        }
+    }
+
+    public static List<LeaderVideo> fromLeaders(List<PoolVideo> videos) {
+        return videos.stream().map(LeaderVideo::from).toList();
+    }
 }

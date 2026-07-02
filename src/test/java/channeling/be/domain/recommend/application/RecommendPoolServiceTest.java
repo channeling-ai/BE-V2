@@ -73,4 +73,20 @@ class RecommendPoolServiceTest {
         verify(youtube, org.mockito.Mockito.never()).getChannelStats(any());
         verify(writer, org.mockito.Mockito.never()).applyStats(any());
     }
+
+    @Test
+    void collectLeaders_fetchesActivitiesPerLeaderAndDelegatesToWriter() {
+        ChannelPool leader = ChannelPool.builder()
+            .youtubeChannelId("c1").category(VideoCategory.GAMING).isLeader(true).build();
+        given(channelPoolRepository.findByIsLeaderTrue()).willReturn(List.of(leader));
+        List<PopularVideoItem> uploads = List.of(
+            new PopularVideoItem("v1", "t", "thumb", null, LocalDateTime.now(), "c1", "chan", null)
+        );
+        given(youtube.getLeaderActivities("c1")).willReturn(uploads);
+
+        recommendPoolService.collectLeaders();
+
+        verify(youtube).getLeaderActivities("c1");
+        verify(writer).upsertLeaderVideos(leader, uploads);
+    }
 }

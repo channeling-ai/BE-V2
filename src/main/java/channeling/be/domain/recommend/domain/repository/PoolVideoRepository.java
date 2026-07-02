@@ -20,4 +20,11 @@ public interface PoolVideoRepository extends JpaRepository<PoolVideo, Long> {
         Long maxSubscriber,
         Pageable pageable
     );
+
+    // 리더 최신영상 목록: 카테고리 일치 + source=LEADER + 업로드 최신순
+    List<PoolVideo> findByCategoryAndSourceOrderByPublishedAtDesc(
+        VideoCategory category,
+        RecommendSource source,
+        Pageable pageable
+    );
 }

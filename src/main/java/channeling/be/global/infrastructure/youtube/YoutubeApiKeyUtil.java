@@ -97,6 +97,38 @@ public class YoutubeApiKeyUtil {
         return result;
     }
 
+    public List<PopularVideoItem> getLeaderActivities(String channelId) {
+        String url = UriComponentsBuilder.fromUriString(BASE + "/activities")
+            .queryParam("part", "snippet,contentDetails")
+            .queryParam("channelId", channelId)
+            .queryParam("maxResults", 5)
+            .queryParam("key", apiKey)
+            .build().toUriString();
+
+        List<PopularVideoItem> result = new ArrayList<>();
+        try {
+            JsonNode root = get(url);
+            for (JsonNode item : root.path("items")) {
+                String videoId = item.path("contentDetails").path("upload").path("videoId").asText(null);
+                if (videoId == null) continue; // 업로드 활동만 수집(좋아요/구독 등 제외)
+                JsonNode s = item.path("snippet");
+                result.add(new PopularVideoItem(
+                    videoId,
+                    s.path("title").asText(null),
+                    thumb(s.path("thumbnails")),
+                    null,
+                    parseTime(s.path("publishedAt").asText(null)),
+                    s.path("channelId").asText(null),
+                    s.path("channelTitle").asText(null),
+                    null
+                ));
+            }
+        } catch (Exception e) {
+            log.error("🚨 activities.list 조회 실패 - channelId: {}, 오류: {}", channelId, e.getMessage(), e);
+        }
+        return result;
+    }
+
     private JsonNode get(String url) throws Exception {
         log.info("[YouTube API-KEY] 요청 URL: {}", url.replace(apiKey, "***"));
         HttpRequest request = HttpRequest.newBuilder()

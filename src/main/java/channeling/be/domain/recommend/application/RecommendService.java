@@ -21,6 +21,7 @@ public class RecommendService {
     private static final double RIVAL_BAND_LOW = 0.8;
     private static final double RIVAL_BAND_HIGH = 3.0;
     private static final int RIVAL_LIMIT = 5;
+    private static final int LEADER_LIMIT = 5;
 
     private final ChannelRepository channelRepository;
     private final PoolVideoRepository poolVideoRepository;
@@ -41,5 +42,16 @@ public class RecommendService {
         return poolVideoRepository
             .findByCategoryAndSourceAndChannelPool_SubscriberCountBetweenOrderByViewCountDesc(
                 category, RecommendSource.RIVAL, min, max, PageRequest.of(0, RIVAL_LIMIT));
+    }
+
+    public List<PoolVideo> getLeaderVideos(Member member) {
+        Optional<Channel> channelOpt = channelRepository.findByMember(member);
+        if (channelOpt.isEmpty()) return List.of();
+
+        VideoCategory category = channelOpt.get().getChannelHashTag();
+        if (category == null || category == VideoCategory.NONE) return List.of();
+
+        return poolVideoRepository.findByCategoryAndSourceOrderByPublishedAtDesc(
+            category, RecommendSource.LEADER, PageRequest.of(0, LEADER_LIMIT));
     }
 }

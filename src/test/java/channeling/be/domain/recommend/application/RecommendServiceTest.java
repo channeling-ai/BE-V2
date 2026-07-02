@@ -58,4 +58,30 @@ class RecommendServiceTest {
 
         assertThat(result).isEmpty();
     }
+
+    @Test
+    void getLeaderVideos_queriesByCategoryAndLeaderSource() {
+        Member member = Member.builder().build();
+        Channel channel = Channel.builder().channelHashTag(VideoCategory.GAMING).subscribe(10_000L).build();
+        given(channelRepository.findByMember(member)).willReturn(Optional.of(channel));
+        given(poolVideoRepository.findByCategoryAndSourceOrderByPublishedAtDesc(
+            eq(VideoCategory.GAMING), eq(RecommendSource.LEADER), any()))
+            .willReturn(List.of());
+
+        recommendService.getLeaderVideos(member);
+
+        verify(poolVideoRepository).findByCategoryAndSourceOrderByPublishedAtDesc(
+            eq(VideoCategory.GAMING), eq(RecommendSource.LEADER), any());
+    }
+
+    @Test
+    void getLeaderVideos_returnsEmptyWhenNoCategory() {
+        Member member = Member.builder().build();
+        Channel channel = Channel.builder().channelHashTag(VideoCategory.NONE).subscribe(10_000L).build();
+        given(channelRepository.findByMember(member)).willReturn(Optional.of(channel));
+
+        List<PoolVideo> result = recommendService.getLeaderVideos(member);
+
+        assertThat(result).isEmpty();
+    }
 }

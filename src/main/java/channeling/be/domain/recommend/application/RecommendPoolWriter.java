@@ -42,6 +42,28 @@ public class RecommendPoolWriter {
         }
     }
 
+    // 리더 채널의 최신 업로드 영상을 source=LEADER로 upsert. 채널은 이미 채널풀에 존재한다.
+    @Transactional
+    public void upsertLeaderVideos(ChannelPool channel, List<PopularVideoItem> items) {
+        for (PopularVideoItem item : items) {
+            if (item.videoId() == null) continue;
+            poolVideoRepository.findByYoutubeVideoId(item.videoId())
+                .ifPresentOrElse(
+                    v -> v.updateSnapshot(item.title(), item.thumbnail(), item.viewCount(), item.publishedAt()),
+                    () -> poolVideoRepository.save(PoolVideo.builder()
+                        .youtubeVideoId(item.videoId())
+                        .channelPool(channel)
+                        .category(channel.getCategory())
+                        .title(item.title())
+                        .thumbnail(item.thumbnail())
+                        .viewCount(item.viewCount())
+                        .publishedAt(item.publishedAt())
+                        .source(RecommendSource.LEADER)
+                        .build())
+                );
+        }
+    }
+
     private ChannelPool upsertChannel(PopularVideoItem item, VideoCategory category) {
         return channelPoolRepository.findByYoutubeChannelId(item.channelId())
             .orElseGet(() -> channelPoolRepository.save(ChannelPool.builder()
