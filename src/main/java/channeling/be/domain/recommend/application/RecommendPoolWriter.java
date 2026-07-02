@@ -1,0 +1,72 @@
+package channeling.be.domain.recommend.application;
+
+import channeling.be.domain.recommend.domain.ChannelPool;
+import channeling.be.domain.recommend.domain.PoolVideo;
+import channeling.be.domain.recommend.domain.RecommendSource;
+import channeling.be.domain.recommend.domain.repository.ChannelPoolRepository;
+import channeling.be.domain.recommend.domain.repository.PoolVideoRepository;
+import channeling.be.domain.video.domain.VideoCategory;
+import channeling.be.global.infrastructure.youtube.dto.model.PopularVideoItem;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Map;
+
+// 추천 풀 DB 쓰기 전담(트랜잭션 경계). 외부 API 호출은 RecommendPoolService가 트랜잭션 밖에서 담당한다.
+@Component
+@RequiredArgsConstructor
+public class RecommendPoolWriter {
+
+    public static final long LEADER_THRESHOLD = 500_000L;
+
+    private final ChannelPoolRepository channelPoolRepository;
+    private final PoolVideoRepository poolVideoRepository;
+
+    @Transactional
+    public void upsertCategory(VideoCategory category, List<PopularVideoItem> items) {
+        for (PopularVideoItem item : items) {
+            if (item.videoId() == null || item.channelId() == null) continue;
+            ChannelPool channel = upsertChannel(item, category);
+            upsertVideo(item, channel, category);
+        }
+    }
+
+    @Transactional
+    public void applyStats(Map<String, Long> subscriberCounts) {
+        for (ChannelPool channel : channelPoolRepository.findBySubscriberCountIsNull()) {
+            Long sub = subscriberCounts.get(channel.getYoutubeChannelId());
+            if (sub == null) continue;
+            channel.updateStats(sub, sub >= LEADER_THRESHOLD);
+        }
+    }
+
+    private ChannelPool upsertChannel(PopularVideoItem item, VideoCategory category) {
+        return channelPoolRepository.findByYoutubeChannelId(item.channelId())
+            .orElseGet(() -> channelPoolRepository.save(ChannelPool.builder()
+                .youtubeChannelId(item.channelId())
+                .category(category)
+                .channelTitle(item.channelTitle())
+                .thumbnail(item.channelThumbnail())
+                .isLeader(false)
+                .build()));
+    }
+
+    private void upsertVideo(PopularVideoItem item, ChannelPool channel, VideoCategory category) {
+        poolVideoRepository.findByYoutubeVideoId(item.videoId())
+            .ifPresentOrElse(
+                v -> v.updateSnapshot(item.title(), item.thumbnail(), item.viewCount(), item.publishedAt()),
+                () -> poolVideoRepository.save(PoolVideo.builder()
+                    .youtubeVideoId(item.videoId())
+                    .channelPool(channel)
+                    .category(category)
+                    .title(item.title())
+                    .thumbnail(item.thumbnail())
+                    .viewCount(item.viewCount())
+                    .publishedAt(item.publishedAt())
+                    .source(RecommendSource.RIVAL)
+                    .build())
+            );
+    }
+}

@@ -3,7 +3,7 @@ package channeling.be.domain.recommend.presentation;
 import channeling.be.domain.auth.annotation.LoginMember;
 import channeling.be.domain.member.domain.Member;
 import channeling.be.domain.member.domain.SubscriptionPlan;
-import channeling.be.domain.recommend.application.RecommendPoolCollector;
+import channeling.be.domain.recommend.application.RecommendPoolService;
 import channeling.be.response.code.status.ErrorStatus;
 import channeling.be.response.exception.handler.MemberHandler;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class RecommendPoolTriggerController {
 
-    private final RecommendPoolCollector collector;
+    private final RecommendPoolService recommendPoolService;
 
     @Operation(
         summary = "카테고리별 인기영상 발굴 즉시 실행",
@@ -31,7 +31,7 @@ public class RecommendPoolTriggerController {
     @PostMapping("/discover")
     public String discover(@Parameter(hidden = true) @LoginMember Member loginMember) {
         requireAdmin(loginMember);
-        collector.discover();
+        recommendPoolService.discover();
         return "discover done";
     }
 
@@ -43,7 +43,7 @@ public class RecommendPoolTriggerController {
     @PostMapping("/classify")
     public String classify(@Parameter(hidden = true) @LoginMember Member loginMember) {
         requireAdmin(loginMember);
-        collector.classify();
+        recommendPoolService.classify();
         return "classify done";
     }
 

@@ -105,6 +105,10 @@ public class YoutubeApiKeyUtil {
             .GET()
             .build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() / 100 != 2) {
+            throw new IllegalStateException(
+                "YouTube API 응답 오류 - status: " + response.statusCode() + ", body: " + response.body());
+        }
         return mapper.readTree(response.body());
     }
 

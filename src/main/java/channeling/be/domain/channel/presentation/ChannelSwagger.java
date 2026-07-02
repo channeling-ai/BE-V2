@@ -80,7 +80,7 @@ public interface ChannelSwagger {
                 @Parameter(hidden = true)
                 @LoginMember Member loginMember);
 
-        @Operation(summary = "채널 추천 영상 조회 API", description = "(홈화면) 자신의 채널의 추천 영상을 조회합니다.")
+        @Operation(summary = "리포트 생성 추천 영상 조회 API", description = "(홈화면) 자신의 채널의 영상 중 리포트 생성 대상을 추천합니다.")
         @io.swagger.v3.oas.annotations.responses.ApiResponses(value = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "200",
