@@ -14,6 +14,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -24,8 +25,13 @@ import java.util.List;
 public class YoutubeApiKeyUtil {
 
     private static final String BASE = "https://www.googleapis.com/youtube/v3";
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
+
     private final String apiKey;
-    private final HttpClient client = HttpClient.newHttpClient();
+    private final HttpClient client = HttpClient.newBuilder()
+        .connectTimeout(CONNECT_TIMEOUT)
+        .build();
     private final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
 
     public YoutubeApiKeyUtil(@Value("${YOUTUBE_API_KEY:}") String apiKey) {
@@ -93,7 +99,11 @@ public class YoutubeApiKeyUtil {
 
     private JsonNode get(String url) throws Exception {
         log.info("[YouTube API-KEY] 요청 URL: {}", url.replace(apiKey, "***"));
-        HttpRequest request = HttpRequest.newBuilder().uri(URI.create(url)).GET().build();
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(url))
+            .timeout(REQUEST_TIMEOUT)
+            .GET()
+            .build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
         return mapper.readTree(response.body());
     }
