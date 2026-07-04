@@ -51,7 +51,7 @@ public class ReportController implements ReportSwagger {
             @PathVariable("report-id") Long reportId,
             @LoginMember Member loginMember) {
         Report report = reportService.checkReport(reportId, PageType.ANALYSIS, loginMember);
-        return ApiResponse.onSuccess(ReportConverter.toAnalysis(report, report.getVideo().getChannel(), report.getVideo()));
+        return ApiResponse.onSuccess(ReportConverter.toAnalysis(report));
     }
 
     @Override

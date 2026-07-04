@@ -3,7 +3,6 @@ package channeling.be.domain.report.presentation;
 import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.task.domain.TaskStatus;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import channeling.be.domain.video.domain.VideoCategory;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonRawValue;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -100,8 +99,6 @@ public class ReportResDto {
     public record AnalysisReport (
         @Schema(description = "리포트 ID (기본키)")
         @JsonProperty("reportId") Long reportId,
-        @Schema(description = "채널 및 영상 정보")
-        @JsonProperty("videoInfo") VideoInfo videoInfo,
         @Schema(description = "시청률 그래프 정보")
         @JsonRawValue
         @JsonProperty("retentionGraph") String retentionGraph,
@@ -112,13 +109,6 @@ public class ReportResDto {
         @JsonRawValue
         @JsonProperty("algorithmOptimization") String algorithmOptimization
     ) {
-        public record VideoInfo(
-                @JsonProperty("title") String title,
-                @JsonProperty("type") VideoCategory type,
-                @JsonProperty("channel") String channelName,
-                @JsonProperty("updatedAt") LocalDateTime updatedAt,
-                @JsonProperty("uploadedAgo") String uploadedAgo
-                ) {}
     }
 
 
