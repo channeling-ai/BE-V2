@@ -30,4 +30,5 @@ spring:
 logging:
   config: classpath:logback-spring.xml
   discord:
-    webhook-url: ${DISCORD_WEBHOOK_URL}
+    # dev/local에선 비어있어도 OK. prod profile에서만 Discord appender 활성 (logback-spring.xml)
+    webhook-url: ${DISCORD_WEBHOOK_URL:}
