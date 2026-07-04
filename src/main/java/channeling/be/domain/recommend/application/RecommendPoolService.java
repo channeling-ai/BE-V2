@@ -40,6 +40,11 @@ public class RecommendPoolService {
         }
     }
 
+    public void cleanupOrphans() {
+        int removed = writer.cleanupOrphanChannels();
+        log.info("[추천배치] 고아 채널 정리 - 삭제 {}건", removed);
+    }
+
     public void classify() {
         List<String> ids = channelPoolRepository.findBySubscriberCountIsNull().stream()
             .map(ChannelPool::getYoutubeChannelId).toList();

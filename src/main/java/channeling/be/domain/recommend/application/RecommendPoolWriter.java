@@ -45,6 +45,12 @@ public class RecommendPoolWriter {
         }
     }
 
+    // 영상이 하나도 남지 않은 비리더 채널(고아)을 정리한다. RIVAL 영상 교체 직후 호출한다.
+    @Transactional
+    public int cleanupOrphanChannels() {
+        return channelPoolRepository.deleteOrphanNonLeaders();
+    }
+
     // 리더 채널의 최신 업로드 영상을 source=LEADER로 upsert. 채널은 이미 채널풀에 존재한다.
     @Transactional
     public void upsertLeaderVideos(ChannelPool channel, List<PopularVideoItem> items) {

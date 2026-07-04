@@ -19,6 +19,7 @@ public class RecommendPoolScheduler {
         try {
             log.info("[추천배치] 시작");
             recommendPoolService.discover();
+            recommendPoolService.cleanupOrphans();
             recommendPoolService.classify();
             log.info("[추천배치] 완료");
         } catch (Exception e) {
