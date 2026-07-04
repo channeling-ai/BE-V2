@@ -27,4 +27,15 @@ public interface PoolVideoRepository extends JpaRepository<PoolVideo, Long> {
         RecommendSource source,
         Pageable pageable
     );
+
+    // 리더 fallback 채움용: 카테고리 일치 + source=RIVAL, 이미 선택된 채널 제외, 채널 구독자수 DESC
+    List<PoolVideo> findByCategoryAndSourceAndChannelPool_IdNotInOrderByChannelPool_SubscriberCountDesc(
+        VideoCategory category,
+        RecommendSource source,
+        List<Long> excludedChannelIds,
+        Pageable pageable
+    );
+
+    // 카테고리별 RIVAL 풀 매일 완전 교체용 삭제
+    void deleteByCategoryAndSource(VideoCategory category, RecommendSource source);
 }

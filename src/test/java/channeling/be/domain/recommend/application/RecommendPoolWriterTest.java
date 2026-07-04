@@ -55,8 +55,17 @@ class RecommendPoolWriterTest {
             new PopularVideoItem("v1", "t", "thumb", 100L, LocalDateTime.now(), "c1", "chan", null)
         ));
 
+        verify(poolVideoRepository).deleteByCategoryAndSource(VideoCategory.GAMING, RecommendSource.RIVAL);
         verify(channelPoolRepository).save(any(ChannelPool.class));
         verify(poolVideoRepository).save(any(PoolVideo.class));
+    }
+
+    @Test
+    void upsertCategory_skipsDeleteWhenItemsEmpty() {
+        writer.upsertCategory(VideoCategory.GAMING, List.of());
+
+        verify(poolVideoRepository, org.mockito.Mockito.never())
+            .deleteByCategoryAndSource(any(), any());
     }
 
     @Test

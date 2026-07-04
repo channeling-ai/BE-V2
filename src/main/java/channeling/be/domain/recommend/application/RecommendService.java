@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -51,7 +52,22 @@ public class RecommendService {
         VideoCategory category = channelOpt.get().getChannelHashTag();
         if (category == null || category == VideoCategory.NONE) return List.of();
 
-        return poolVideoRepository.findByCategoryAndSourceOrderByPublishedAtDesc(
+        List<PoolVideo> leaderVideos = poolVideoRepository.findByCategoryAndSourceOrderByPublishedAtDesc(
             category, RecommendSource.LEADER, PageRequest.of(0, LEADER_LIMIT));
+
+        int shortage = LEADER_LIMIT - leaderVideos.size();
+        if (shortage <= 0) return leaderVideos;
+
+        List<Long> excludedChannelIds = leaderVideos.stream()
+            .map(v -> v.getChannelPool().getId())
+            .distinct()
+            .toList();
+        if (excludedChannelIds.isEmpty()) excludedChannelIds = List.of(-1L);
+
+        List<PoolVideo> fallbackVideos = poolVideoRepository
+            .findByCategoryAndSourceAndChannelPool_IdNotInOrderByChannelPool_SubscriberCountDesc(
+                category, RecommendSource.RIVAL, excludedChannelIds, PageRequest.of(0, shortage));
+
+        return Stream.concat(leaderVideos.stream(), fallbackVideos.stream()).toList();
     }
 }
