@@ -3,6 +3,7 @@ package channeling.be.domain.auth.application;
 import channeling.be.domain.channel.application.ChannelService;
 import channeling.be.domain.channel.domain.Channel;
 import channeling.be.domain.channel.domain.repository.ChannelRepository;
+import channeling.be.domain.dashboard.application.DashBoardBatchService;
 import channeling.be.domain.member.application.MemberService;
 import channeling.be.domain.member.domain.Member;
 import channeling.be.domain.member.domain.MemberStatus;
@@ -19,7 +20,9 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
@@ -29,10 +32,13 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class MemberOauth2UserService implements OAuth2UserService<OAuth2UserRequest, OAuth2User> {
 
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
     private final MemberService memberService;
     private final ChannelService channelService;
     private final ChannelRepository channelRepository;
     private final RedisUtil redisUtil;
+    private final DashBoardBatchService dashBoardBatchService;
 
     @Override
     public OAuth2User loadUser(OAuth2UserRequest userRequest) throws OAuth2AuthenticationException {
@@ -101,13 +107,38 @@ public class MemberOauth2UserService implements OAuth2UserService<OAuth2UserRequ
         if (channelOpt.isPresent()) {
             // 기존 사용자: 기존 채널 반환 (비동기로 업데이트 예정)
             log.info("기존 사용자 빠른 로그인 - memberId: {}", member.getId());
+            triggerDashboardIfDue(member, channelOpt.get(), googleAccessToken);
             return new LoginResult(member, channelOpt.get(), false);
         } else {
             // 신규 사용자: 동기로 채널 생성 (YouTube API 호출 필수)
             log.info("신규 사용자 채널 생성 시작 - memberId: {}", member.getId());
             Channel channel = channelService.updateOrCreateChannelByMember(member);
+            triggerDashboardIfDue(member, channel, googleAccessToken);
             return new LoginResult(member, channel, true);
         }
+    }
+
+    /**
+     * 대시보드 하루 1회 게이트 (KST). 채널 보유 사용자가 KST 기준 오늘 첫 로그인일 때만 발행하고,
+     * lastLoginAt은 발행 여부와 무관하게 항상 갱신한다.
+     * (전 구간 Asia/Seoul 고정 — 서버 tz가 UTC여도 날짜 어긋남 방지.
+     *  AFTER_COMMIT 리스너가 동작하도록 @Transactional 컨텍스트 안에서 호출된다.)
+     */
+    private void triggerDashboardIfDue(Member member, Channel channel, String googleAccessToken) {
+        LocalDateTime nowKst = LocalDateTime.now(KST);
+        LocalDate today = nowKst.toLocalDate();
+        LocalDate lastLoginDate = member.getLastLoginAt() != null ? member.getLastLoginAt().toLocalDate() : null;
+
+        boolean due = lastLoginDate == null || lastLoginDate.isBefore(today);
+        if (due) {
+            log.info("[Dashboard] 게이트 통과 - memberId: {}, channelId: {}, lastLogin: {}, today(KST): {} → 발행",
+                    member.getId(), channel.getId(), lastLoginDate, today);
+            dashBoardBatchService.requestDashboard(channel, googleAccessToken);
+        } else {
+            log.info("[Dashboard] 게이트 skip(오늘 이미 발행) - memberId: {}, channelId: {}, lastLogin: {}, today(KST): {}",
+                    member.getId(), channel.getId(), lastLoginDate, today);
+        }
+        member.updateLastLoginAt(nowKst);
     }
 
     public record LoginResult(Member member, Channel channel, boolean isNew) {}
