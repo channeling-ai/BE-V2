@@ -69,7 +69,12 @@ public enum ErrorStatus implements BaseErrorCode {
     _TOKEN_EXPIRED(HttpStatus.BAD_REQUEST, "TOKEN400", "토큰이 만료되었습니다. 재로그인 해주세요."),
 
     //더미 관련 에러
-    _DUMMY_NOT_FOUND(HttpStatus.BAD_REQUEST, "DUMMY404", "더미데이터가 존재하지 않습니다.")
+    _DUMMY_NOT_FOUND(HttpStatus.BAD_REQUEST, "DUMMY404", "더미데이터가 존재하지 않습니다."),
+
+    //대시보드 관련 에러
+    _DASHBOARD_NOT_FOUND(HttpStatus.NOT_FOUND, "DASHBOARD404", "대시보드 데이터가 아직 없습니다."),
+    _SUGGESTION_NOT_FOUND(HttpStatus.NOT_FOUND, "SUGGESTION404", "존재하지 않는 제안입니다."),
+    _SUGGESTION_NOT_MEMBER(HttpStatus.FORBIDDEN, "SUGGESTION403", "해당 제안을 소유한 멤버가 아닙니다.")
     ;
 
 
