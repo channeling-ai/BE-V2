@@ -1,6 +1,7 @@
 package channeling.be.global.config;
 
 import channeling.be.global.infrastructure.kafka.ReportResultRecoveryHandler;
+import channeling.be.global.infrastructure.kafka.dto.consumer.RecommendReportResultMessage;
 import channeling.be.global.infrastructure.kafka.dto.consumer.ReportResultMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -51,6 +52,28 @@ public class KafkaConsumerConfig {
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(reportResultConsumerFactory());
         factory.setCommonErrorHandler(errorHandler(kafkaTemplate, recoveryHandler));
+        return factory;
+    }
+
+    @Bean
+    public ConsumerFactory<String, RecommendReportResultMessage> recommendReportResultConsumerFactory() {
+        Map<String, Object> config = new HashMap<>();
+        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        config.put(ConsumerConfig.GROUP_ID_CONFIG, "channeling-be-recommend-report-result");
+        config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+
+        JsonDeserializer<RecommendReportResultMessage> deserializer =
+                new JsonDeserializer<>(RecommendReportResultMessage.class, false);
+
+        return new DefaultKafkaConsumerFactory<>(config, new StringDeserializer(), deserializer);
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, RecommendReportResultMessage> recommendReportResultListenerContainerFactory() {
+        ConcurrentKafkaListenerContainerFactory<String, RecommendReportResultMessage> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
+        factory.setConsumerFactory(recommendReportResultConsumerFactory());
         return factory;
     }
 
