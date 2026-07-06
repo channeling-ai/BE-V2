@@ -1,0 +1,45 @@
+package channeling.be.domain.recommend.application;
+
+import channeling.be.domain.channel.domain.Channel;
+import channeling.be.domain.channel.domain.repository.ChannelRepository;
+import channeling.be.domain.member.domain.Member;
+import channeling.be.domain.recommend.domain.PoolVideo;
+import channeling.be.domain.recommend.domain.RecommendSource;
+import channeling.be.domain.recommend.domain.repository.PoolVideoRepository;
+import channeling.be.domain.video.domain.VideoCategory;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+public class RecommendService {
+
+    private static final double RIVAL_BAND_LOW = 0.8;
+    private static final double RIVAL_BAND_HIGH = 3.0;
+    private static final int RIVAL_LIMIT = 5;
+
+    private final ChannelRepository channelRepository;
+    private final PoolVideoRepository poolVideoRepository;
+
+    public List<PoolVideo> getRivalVideos(Member member) {
+        Optional<Channel> channelOpt = channelRepository.findByMember(member);
+        if (channelOpt.isEmpty()) return List.of();
+
+        Channel channel = channelOpt.get();
+        VideoCategory category = channel.getChannelHashTag();
+        Long subscribe = channel.getSubscribe();
+        if (category == null || category == VideoCategory.NONE || subscribe == null || subscribe <= 0) {
+            return List.of();
+        }
+
+        long min = (long) (subscribe * RIVAL_BAND_LOW);
+        long max = (long) (subscribe * RIVAL_BAND_HIGH);
+        return poolVideoRepository
+            .findByCategoryAndSourceAndChannelPool_SubscriberCountBetweenOrderByViewCountDesc(
+                category, RecommendSource.RIVAL, min, max, PageRequest.of(0, RIVAL_LIMIT));
+    }
+}

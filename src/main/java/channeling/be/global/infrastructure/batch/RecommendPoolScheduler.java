@@ -1,0 +1,28 @@
+package channeling.be.global.infrastructure.batch;
+
+import channeling.be.domain.recommend.application.RecommendPoolService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class RecommendPoolScheduler {
+
+    private final RecommendPoolService recommendPoolService;
+
+    // 매일 새벽 3시 30분: 발굴 후 체급분류
+    @Scheduled(cron = "0 30 3 * * ?")
+    public void collect() {
+        try {
+            log.info("[추천배치] 시작");
+            recommendPoolService.discover();
+            recommendPoolService.classify();
+            log.info("[추천배치] 완료");
+        } catch (Exception e) {
+            log.error("[추천배치] 실패 - {}", e.getMessage(), e);
+        }
+    }
+}
