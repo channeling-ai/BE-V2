@@ -1,12 +1,15 @@
 package channeling.be.domain.recommend.application;
 
+import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.member.domain.Member;
 import channeling.be.domain.recommend.domain.PoolVideo;
 import channeling.be.domain.recommend.domain.RecommendReport;
 import channeling.be.domain.recommend.domain.RecommendReportStatus;
 import channeling.be.domain.recommend.domain.repository.PoolVideoRepository;
 import channeling.be.domain.recommend.domain.repository.RecommendReportRepository;
+import channeling.be.domain.recommend.presentation.RecommendReportConverter;
 import channeling.be.domain.recommend.presentation.RecommendReportResDTO;
+import channeling.be.domain.report.presentation.ReportResDto;
 import channeling.be.global.infrastructure.kafka.dto.producer.RecommendReportKafkaEvent;
 import channeling.be.response.code.status.ErrorStatus;
 import channeling.be.response.exception.handler.RecommendHandler;
@@ -31,6 +34,7 @@ public class RecommendReportService {
     private final PoolVideoRepository poolVideoRepository;
     private final RecommendReportRepository recommendReportRepository;
     private final RecommendReportWriter reportWriter;
+    private final RecommendReportConverter reportConverter;
     private final ApplicationEventPublisher eventPublisher;
 
     /**
@@ -77,17 +81,46 @@ public class RecommendReportService {
     }
 
     @Transactional(readOnly = true)
-    public RecommendReportResDTO.Detail getReport(Long poolVideoId) {
-        PoolVideo poolVideo = poolVideoRepository.findById(poolVideoId)
-                .orElseThrow(() -> new RecommendHandler(ErrorStatus._POOL_VIDEO_NOT_FOUND));
+    public ReportResDto.OverviewReport getOverview(Long poolVideoId) {
+        return reportConverter.toOverview(getCompletedReport(poolVideoId));
+    }
 
-        RecommendReport report = recommendReportRepository.findByYoutubeVideoId(poolVideo.getYoutubeVideoId())
-                .orElseThrow(() -> new RecommendHandler(ErrorStatus._POOL_VIDEO_NOT_FOUND));
+    @Transactional(readOnly = true)
+    public ReportResDto.AnalysisReport getAnalysis(Long poolVideoId) {
+        PoolVideo poolVideo = getPoolVideo(poolVideoId);
+        return reportConverter.toAnalysis(getCompletedReport(poolVideo), poolVideo);
+    }
 
-        if (report.getStatus() == RecommendReportStatus.COMPLETED) {
-            return RecommendReportResDTO.Detail.from(report);
+    @Transactional(readOnly = true)
+    public ReportResDto.getCommentsByType getComments(Long poolVideoId, CommentType commentType) {
+        return reportConverter.toCommentsByType(getReport(poolVideoId), commentType);
+    }
+
+    private PoolVideo getPoolVideo(Long poolVideoId) {
+        return poolVideoRepository.findById(poolVideoId)
+                .orElseThrow(() -> new RecommendHandler(ErrorStatus._POOL_VIDEO_NOT_FOUND));
+    }
+
+    private RecommendReport getReport(Long poolVideoId) {
+        return getReport(getPoolVideo(poolVideoId));
+    }
+
+    private RecommendReport getReport(PoolVideo poolVideo) {
+        return recommendReportRepository.findByYoutubeVideoId(poolVideo.getYoutubeVideoId())
+                .orElseThrow(() -> new RecommendHandler(ErrorStatus._RECOMMEND_REPORT_NOT_FOUND));
+    }
+
+    private RecommendReport getCompletedReport(Long poolVideoId) {
+        return getCompletedReport(getPoolVideo(poolVideoId));
+    }
+
+    // 추천 리포트는 4개 blob이 한 번에 채워지므로 all-or-nothing으로 판단한다.
+    private RecommendReport getCompletedReport(PoolVideo poolVideo) {
+        RecommendReport report = getReport(poolVideo);
+        if (report.getStatus() != RecommendReportStatus.COMPLETED) {
+            throw new RecommendHandler(ErrorStatus._RECOMMEND_REPORT_NOT_READY);
         }
-        return RecommendReportResDTO.Detail.pending(report);
+        return report;
     }
 
     private boolean isFresh(RecommendReport report) {

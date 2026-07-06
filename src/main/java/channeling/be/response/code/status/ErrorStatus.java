@@ -70,6 +70,8 @@ public enum ErrorStatus implements BaseErrorCode {
 
     //추천 리포트 관련 에러
     _POOL_VIDEO_NOT_FOUND(HttpStatus.BAD_REQUEST, "RECOMMEND400", "존재하지 않는 추천 영상입니다."),
+    _RECOMMEND_REPORT_NOT_FOUND(HttpStatus.BAD_REQUEST, "RECOMMEND401", "존재하지 않는 추천 리포트입니다."),
+    _RECOMMEND_REPORT_NOT_READY(HttpStatus.BAD_REQUEST, "RECOMMEND402", "추천 리포트 생성이 완료되지 않았습니다."),
 
     //더미 관련 에러
     _DUMMY_NOT_FOUND(HttpStatus.BAD_REQUEST, "DUMMY404", "더미데이터가 존재하지 않습니다.")
