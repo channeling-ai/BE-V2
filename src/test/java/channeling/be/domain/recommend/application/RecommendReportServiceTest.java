@@ -30,6 +30,7 @@ class RecommendReportServiceTest {
 
     @Mock PoolVideoRepository poolVideoRepository;
     @Mock RecommendReportRepository recommendReportRepository;
+    @Mock RecommendReportWriter reportWriter;
     @Mock ApplicationEventPublisher eventPublisher;
     @InjectMocks RecommendReportService recommendReportService;
 
@@ -75,8 +76,10 @@ class RecommendReportServiceTest {
         Member member = Member.builder().build();
         given(poolVideoRepository.findById(1L)).willReturn(Optional.of(poolVideo("yt1")));
         given(recommendReportRepository.findByYoutubeVideoId("yt1")).willReturn(Optional.empty());
-        given(recommendReportRepository.saveAndFlush(any(RecommendReport.class)))
-                .willAnswer(inv -> inv.getArgument(0));
+        given(reportWriter.insertPending("yt1", 1L)).willReturn(RecommendReport.builder()
+                .youtubeVideoId("yt1")
+                .status(RecommendReportStatus.PENDING)
+                .build());
 
         RecommendReportResDTO.Created result = recommendReportService.generate(member, 1L);
 

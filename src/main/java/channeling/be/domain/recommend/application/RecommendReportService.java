@@ -30,6 +30,7 @@ public class RecommendReportService {
 
     private final PoolVideoRepository poolVideoRepository;
     private final RecommendReportRepository recommendReportRepository;
+    private final RecommendReportWriter reportWriter;
     private final ApplicationEventPublisher eventPublisher;
 
     /**
@@ -59,14 +60,11 @@ public class RecommendReportService {
             return RecommendReportResDTO.Created.of(existing);
         }
 
-        // 최초 생성 — unique(youtube_video_id) 선점으로 동시 MISS 중복 생성 방지
+        // 최초 생성 — unique(youtube_video_id) 선점으로 동시 MISS 중복 생성 방지.
+        // 삽입은 REQUIRES_NEW(reportWriter)로 분리 — 충돌 시 현재 트랜잭션이 오염되지 않아 안전하게 재조회한다.
         RecommendReport report;
         try {
-            report = recommendReportRepository.saveAndFlush(RecommendReport.builder()
-                    .youtubeVideoId(youtubeVideoId)
-                    .poolVideo(poolVideo)
-                    .status(RecommendReportStatus.PENDING)
-                    .build());
+            report = reportWriter.insertPending(youtubeVideoId, poolVideoId);
         } catch (DataIntegrityViolationException e) {
             // 동시 요청이 먼저 선점 → 진행 중으로 간주, 식별자만 반환
             RecommendReport concurrent = recommendReportRepository.findByYoutubeVideoId(youtubeVideoId)

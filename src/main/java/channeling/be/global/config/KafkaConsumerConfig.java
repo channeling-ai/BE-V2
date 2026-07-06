@@ -1,5 +1,6 @@
 package channeling.be.global.config;
 
+import channeling.be.global.infrastructure.kafka.RecommendReportResultRecoveryHandler;
 import channeling.be.global.infrastructure.kafka.ReportResultRecoveryHandler;
 import channeling.be.global.infrastructure.kafka.dto.consumer.RecommendReportResultMessage;
 import channeling.be.global.infrastructure.kafka.dto.consumer.ReportResultMessage;
@@ -70,10 +71,14 @@ public class KafkaConsumerConfig {
     }
 
     @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, RecommendReportResultMessage> recommendReportResultListenerContainerFactory() {
+    public ConcurrentKafkaListenerContainerFactory<String, RecommendReportResultMessage> recommendReportResultListenerContainerFactory(
+            KafkaTemplate<String, Object> kafkaTemplate,
+            RecommendReportResultRecoveryHandler recoveryHandler) {
+
         ConcurrentKafkaListenerContainerFactory<String, RecommendReportResultMessage> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(recommendReportResultConsumerFactory());
+        factory.setCommonErrorHandler(recommendErrorHandler(kafkaTemplate, recoveryHandler));
         return factory;
     }
 
@@ -92,6 +97,26 @@ public class KafkaConsumerConfig {
 
         handler.setRetryListeners((record, ex, deliveryAttempt) ->
                 log.warn("Kafka 재시도 - {}번째 시도, 원인: {}", deliveryAttempt, ex.getMessage())
+        );
+
+        return handler;
+    }
+
+    private CommonErrorHandler recommendErrorHandler(
+            KafkaTemplate<String, Object> kafkaTemplate,
+            RecommendReportResultRecoveryHandler recoveryHandler) {
+
+        DeadLetterPublishingRecoverer dltRecoverer = new DeadLetterPublishingRecoverer(kafkaTemplate);
+
+        DefaultErrorHandler handler = new DefaultErrorHandler((record, ex) -> {
+            dltRecoverer.accept(record, ex);
+            if (record.value() instanceof RecommendReportResultMessage message) {
+                recoveryHandler.recover(message);
+            }
+        }, new FixedBackOff(0L, 3L));
+
+        handler.setRetryListeners((record, ex, deliveryAttempt) ->
+                log.warn("추천 리포트 Kafka 재시도 - {}번째 시도, 원인: {}", deliveryAttempt, ex.getMessage())
         );
 
         return handler;
