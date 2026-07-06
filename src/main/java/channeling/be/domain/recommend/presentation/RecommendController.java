@@ -23,4 +23,10 @@ public class RecommendController implements RecommendSwagger {
     public ApiResponse<List<RecommendResDTO.RivalVideo>> getRivalVideos(@LoginMember Member loginMember) {
         return ApiResponse.onSuccess(RecommendResDTO.from(recommendService.getRivalVideos(loginMember)));
     }
+
+    @Override
+    @GetMapping("/leaders")
+    public ApiResponse<List<RecommendResDTO.LeaderVideo>> getLeaderVideos(@LoginMember Member loginMember) {
+        return ApiResponse.onSuccess(RecommendResDTO.fromLeaders(recommendService.getLeaderVideos(loginMember)));
+    }
 }

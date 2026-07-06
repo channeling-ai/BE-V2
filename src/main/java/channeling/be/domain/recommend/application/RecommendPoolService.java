@@ -40,6 +40,11 @@ public class RecommendPoolService {
         }
     }
 
+    public void cleanupOrphans() {
+        int removed = writer.cleanupOrphanChannels();
+        log.info("[추천배치] 고아 채널 정리 - 삭제 {}건", removed);
+    }
+
     public void classify() {
         List<String> ids = channelPoolRepository.findBySubscriberCountIsNull().stream()
             .map(ChannelPool::getYoutubeChannelId).toList();
@@ -49,5 +54,14 @@ public class RecommendPoolService {
             .collect(Collectors.toMap(ChannelStat::channelId, ChannelStat::subscriberCount));
         writer.applyStats(subs);
         log.info("[추천배치] 체급분류 완료 - 대상 {}건", ids.size());
+    }
+
+    public void collectLeaders() {
+        List<ChannelPool> leaders = channelPoolRepository.findByIsLeaderTrue();
+        for (ChannelPool channel : leaders) {
+            List<PopularVideoItem> items = youtube.getLeaderActivities(channel.getYoutubeChannelId());
+            writer.upsertLeaderVideos(channel, items);
+            log.info("[추천배치] 리더 최신영상 수집 - channel={}, 수집 {}건", channel.getYoutubeChannelId(), items.size());
+        }
     }
 }

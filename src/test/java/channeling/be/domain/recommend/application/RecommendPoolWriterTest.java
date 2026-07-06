@@ -2,12 +2,14 @@ package channeling.be.domain.recommend.application;
 
 import channeling.be.domain.recommend.domain.ChannelPool;
 import channeling.be.domain.recommend.domain.PoolVideo;
+import channeling.be.domain.recommend.domain.RecommendSource;
 import channeling.be.domain.recommend.domain.repository.ChannelPoolRepository;
 import channeling.be.domain.recommend.domain.repository.PoolVideoRepository;
 import channeling.be.domain.video.domain.VideoCategory;
 import channeling.be.global.infrastructure.youtube.dto.model.PopularVideoItem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -53,7 +55,32 @@ class RecommendPoolWriterTest {
             new PopularVideoItem("v1", "t", "thumb", 100L, LocalDateTime.now(), "c1", "chan", null)
         ));
 
+        verify(poolVideoRepository).deleteByCategoryAndSource(VideoCategory.GAMING, RecommendSource.RIVAL);
         verify(channelPoolRepository).save(any(ChannelPool.class));
         verify(poolVideoRepository).save(any(PoolVideo.class));
+    }
+
+    @Test
+    void upsertCategory_skipsDeleteWhenItemsEmpty() {
+        writer.upsertCategory(VideoCategory.GAMING, List.of());
+
+        verify(poolVideoRepository, org.mockito.Mockito.never())
+            .deleteByCategoryAndSource(any(), any());
+    }
+
+    @Test
+    void upsertLeaderVideos_insertsNewVideoWithLeaderSource() {
+        ChannelPool leader = ChannelPool.builder()
+            .youtubeChannelId("c1").category(VideoCategory.GAMING).isLeader(true).build();
+        given(poolVideoRepository.findByYoutubeVideoId("v1")).willReturn(Optional.empty());
+
+        writer.upsertLeaderVideos(leader, List.of(
+            new PopularVideoItem("v1", "t", "thumb", null, LocalDateTime.now(), "c1", "chan", null)
+        ));
+
+        ArgumentCaptor<PoolVideo> captor = ArgumentCaptor.forClass(PoolVideo.class);
+        verify(poolVideoRepository).save(captor.capture());
+        assertThat(captor.getValue().getSource()).isEqualTo(RecommendSource.LEADER);
+        assertThat(captor.getValue().getCategory()).isEqualTo(VideoCategory.GAMING);
     }
 }

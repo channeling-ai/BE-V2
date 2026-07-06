@@ -47,6 +47,30 @@ public class RecommendPoolTriggerController {
         return "classify done";
     }
 
+    @Operation(
+        summary = "고아 채널 정리 즉시 실행",
+        description = "RIVAL 영상 교체로 영상이 하나도 남지 않은 비리더(is_leader=false) 채널을 channel_pool에서 삭제한다. "
+            + "discover 이후에 호출해야 의미가 있다."
+    )
+    @PostMapping("/cleanup-orphans")
+    public String cleanupOrphans(@Parameter(hidden = true) @LoginMember Member loginMember) {
+        requireAdmin(loginMember);
+        recommendPoolService.cleanupOrphans();
+        return "cleanupOrphans done";
+    }
+
+    @Operation(
+        summary = "리더 채널 최신영상 수집 즉시 실행",
+        description = "is_leader=true 채널마다 YouTube activities.list로 최신 업로드 영상을 조회해 "
+            + "pool_video(source=LEADER, 영상)을 upsert한다. 체급분류(classify)가 먼저 돌아 리더가 정해진 뒤 호출해야 의미가 있다."
+    )
+    @PostMapping("/leaders")
+    public String collectLeaders(@Parameter(hidden = true) @LoginMember Member loginMember) {
+        requireAdmin(loginMember);
+        recommendPoolService.collectLeaders();
+        return "collectLeaders done";
+    }
+
     private void requireAdmin(Member loginMember) {
         if (loginMember.getPlan() != SubscriptionPlan.ADMIN) {
             throw new MemberHandler(ErrorStatus._FORBIDDEN);
