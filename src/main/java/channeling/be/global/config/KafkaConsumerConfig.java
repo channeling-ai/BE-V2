@@ -1,6 +1,8 @@
 package channeling.be.global.config;
 
+import channeling.be.global.infrastructure.kafka.RecommendReportResultRecoveryHandler;
 import channeling.be.global.infrastructure.kafka.ReportResultRecoveryHandler;
+import channeling.be.global.infrastructure.kafka.dto.consumer.RecommendReportResultMessage;
 import channeling.be.global.infrastructure.kafka.dto.consumer.ReportResultMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -54,6 +56,32 @@ public class KafkaConsumerConfig {
         return factory;
     }
 
+    @Bean
+    public ConsumerFactory<String, RecommendReportResultMessage> recommendReportResultConsumerFactory() {
+        Map<String, Object> config = new HashMap<>();
+        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        config.put(ConsumerConfig.GROUP_ID_CONFIG, "channeling-be-recommend-report-result");
+        config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+
+        JsonDeserializer<RecommendReportResultMessage> deserializer =
+                new JsonDeserializer<>(RecommendReportResultMessage.class, false);
+
+        return new DefaultKafkaConsumerFactory<>(config, new StringDeserializer(), deserializer);
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, RecommendReportResultMessage> recommendReportResultListenerContainerFactory(
+            KafkaTemplate<String, Object> kafkaTemplate,
+            RecommendReportResultRecoveryHandler recoveryHandler) {
+
+        ConcurrentKafkaListenerContainerFactory<String, RecommendReportResultMessage> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
+        factory.setConsumerFactory(recommendReportResultConsumerFactory());
+        factory.setCommonErrorHandler(recommendErrorHandler(kafkaTemplate, recoveryHandler));
+        return factory;
+    }
+
     private CommonErrorHandler errorHandler(
             KafkaTemplate<String, Object> kafkaTemplate,
             ReportResultRecoveryHandler recoveryHandler) {
@@ -69,6 +97,26 @@ public class KafkaConsumerConfig {
 
         handler.setRetryListeners((record, ex, deliveryAttempt) ->
                 log.warn("Kafka 재시도 - {}번째 시도, 원인: {}", deliveryAttempt, ex.getMessage())
+        );
+
+        return handler;
+    }
+
+    private CommonErrorHandler recommendErrorHandler(
+            KafkaTemplate<String, Object> kafkaTemplate,
+            RecommendReportResultRecoveryHandler recoveryHandler) {
+
+        DeadLetterPublishingRecoverer dltRecoverer = new DeadLetterPublishingRecoverer(kafkaTemplate);
+
+        DefaultErrorHandler handler = new DefaultErrorHandler((record, ex) -> {
+            dltRecoverer.accept(record, ex);
+            if (record.value() instanceof RecommendReportResultMessage message) {
+                recoveryHandler.recover(message);
+            }
+        }, new FixedBackOff(0L, 3L));
+
+        handler.setRetryListeners((record, ex, deliveryAttempt) ->
+                log.warn("추천 리포트 Kafka 재시도 - {}번째 시도, 원인: {}", deliveryAttempt, ex.getMessage())
         );
 
         return handler;
