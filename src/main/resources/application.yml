@@ -9,6 +9,8 @@ spring:
       overview: ${KAFKA_OVERVIEW_TOPIC:overview-topic-v2}
       analysis: ${KAFKA_ANALYSIS_TOPIC:analysis-topic-v2}
       report-result: ${KAFKA_REPORT_RESULT_TOPIC:report-result-v3}
+      dashboard: ${KAFKA_DASHBOARD_TOPIC:dashboard-topic-v2}
+      dashboard-result: ${KAFKA_DASHBOARD_RESULT_TOPIC:dashboard-result-v3}
       partitions: ${KAFKA_TOPIC_PARTITIONS:1}
       replicas: ${KAFKA_TOPIC_REPLICAS:1}
 

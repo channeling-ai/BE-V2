@@ -56,6 +56,9 @@ public class Member extends BaseEntity {
     @Column
     private LocalDateTime deletedAt;
 
+    @Column
+    private LocalDateTime lastLoginAt; // 마지막 로그인 시각 (대시보드 하루 1회 게이트 기준)
+
     private enum SnsPatterns {
         INSTAGRAM("^https?://(www\\.)?instagram\\.com/.*$"),
         TIKTOK("^https?://(www\\.)?tiktok\\.com/.*$"),
@@ -128,5 +131,9 @@ public class Member extends BaseEntity {
     public void restore() {
         this.status = MemberStatus.ACTIVE;
         this.deletedAt = null;
+    }
+
+    public void updateLastLoginAt(LocalDateTime now) {
+        this.lastLoginAt = now;
     }
 }
