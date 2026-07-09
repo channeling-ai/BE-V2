@@ -2,6 +2,9 @@ cloud:
   aws:
     region:
       static: ${AWS_REGION}
+    # S3-호환 endpoint URL.
+    # 비어있으면 AWS S3 default, 값 있으면 그쪽으로 override (예: OCI Object Storage)
+    endpoint-url: ${AWS_ENDPOINT_URL_S3:}
     credentials:
       access-key:  ${AWS_ACCESS_KEY_ID}
       secret-key: ${AWS_SECRET_ACCESS_KEY}
@@ -10,3 +13,7 @@ cloud:
 s3:
   private-bucket: ${AWS_S3_PRIVATE_BUCKET}
   public-bucket: ${AWS_S3_PUBLIC_BUCKET}
+  # public bucket 객체 접근용 베이스 URL.
+  # AWS: https://{bucket}.s3.{region}.amazonaws.com
+  # OCI: https://{namespace}.compat.objectstorage.{region}.oraclecloud.com/{bucket}
+  public-url-base: ${S3_PUBLIC_URL_BASE}

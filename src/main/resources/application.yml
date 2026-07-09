@@ -12,7 +12,23 @@ spring:
       overview: ${KAFKA_OVERVIEW_TOPIC:overview-topic-v2}
       analysis: ${KAFKA_ANALYSIS_TOPIC:analysis-topic-v2}
       report-result: ${KAFKA_REPORT_RESULT_TOPIC:report-result-v3}
+      dashboard: ${KAFKA_DASHBOARD_TOPIC:dashboard-topic-v2}
+      dashboard-result: ${KAFKA_DASHBOARD_RESULT_TOPIC:dashboard-result-v3}
       recommend-report: ${KAFKA_RECOMMEND_REPORT_TOPIC:recommend-report-topic-v2}
       recommend-report-result: ${KAFKA_RECOMMEND_REPORT_RESULT_TOPIC:recommend-report-result-v2}
       partitions: ${KAFKA_TOPIC_PARTITIONS:1}
       replicas: ${KAFKA_TOPIC_REPLICAS:1}
+
+# K8s liveness/readiness probe용 actuator 설정
+# probes.enabled=true → /actuator/health/{liveness,readiness} 그룹 활성화
+# (readiness는 readinessState만 → DB/Redis 장애로 파드가 재시작되지 않게 함)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never

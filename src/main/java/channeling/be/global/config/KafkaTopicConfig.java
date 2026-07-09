@@ -18,6 +18,12 @@ public class KafkaTopicConfig {
     @Value("${spring.kafka.topic.report-result}")
     private String reportResultTopic;
 
+    @Value("${spring.kafka.topic.dashboard}")
+    private String dashboardTopic;
+
+    @Value("${spring.kafka.topic.dashboard-result}")
+    private String dashboardResultTopic;
+
     @Value("${spring.kafka.topic.recommend-report}")
     private String recommendReportTopic;
 
@@ -57,6 +63,30 @@ public class KafkaTopicConfig {
     @Bean
     public NewTopic reportResultDltTopic() {
         return TopicBuilder.name(reportResultTopic + ".DLT")
+                .partitions(partitions)
+                .replicas(replicas)
+                .build();
+    }
+
+    @Bean
+    public NewTopic dashboardTopic() {
+        return TopicBuilder.name(dashboardTopic)
+                .partitions(partitions)
+                .replicas(replicas)
+                .build();
+    }
+
+    @Bean
+    public NewTopic dashboardResultTopic() {
+        return TopicBuilder.name(dashboardResultTopic)
+                .partitions(partitions)
+                .replicas(replicas)
+                .build();
+    }
+
+    @Bean
+    public NewTopic dashboardResultDltTopic() {
+        return TopicBuilder.name(dashboardResultTopic + ".DLT")
                 .partitions(partitions)
                 .replicas(replicas)
                 .build();

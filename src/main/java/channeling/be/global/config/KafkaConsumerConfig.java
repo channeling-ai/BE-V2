@@ -1,8 +1,10 @@
 package channeling.be.global.config;
 
 import channeling.be.global.infrastructure.kafka.RecommendReportResultRecoveryHandler;
+import channeling.be.global.infrastructure.kafka.DashboardResultRecoveryHandler;
 import channeling.be.global.infrastructure.kafka.ReportResultRecoveryHandler;
 import channeling.be.global.infrastructure.kafka.dto.consumer.RecommendReportResultMessage;
+import channeling.be.global.infrastructure.kafka.dto.consumer.DashboardResultMessage;
 import channeling.be.global.infrastructure.kafka.dto.consumer.ReportResultMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -117,6 +119,54 @@ public class KafkaConsumerConfig {
 
         handler.setRetryListeners((record, ex, deliveryAttempt) ->
                 log.warn("추천 리포트 Kafka 재시도 - {}번째 시도, 원인: {}", deliveryAttempt, ex.getMessage())
+        );
+
+        return handler;
+    }
+
+
+    // ── dashboard-result-v3 ────────────────────────────────────────────────
+    @Bean
+    public ConsumerFactory<String, DashboardResultMessage> dashboardResultConsumerFactory() {
+        Map<String, Object> config = new HashMap<>();
+        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        config.put(ConsumerConfig.GROUP_ID_CONFIG, "channeling-be-dashboard-result");
+        config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+        config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
+
+        JsonDeserializer<DashboardResultMessage> deserializer =
+                new JsonDeserializer<>(DashboardResultMessage.class, false);
+
+        return new DefaultKafkaConsumerFactory<>(config, new StringDeserializer(), deserializer);
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, DashboardResultMessage> dashboardResultListenerContainerFactory(
+            KafkaTemplate<String, Object> kafkaTemplate,
+            DashboardResultRecoveryHandler recoveryHandler) {
+
+        ConcurrentKafkaListenerContainerFactory<String, DashboardResultMessage> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
+        factory.setConsumerFactory(dashboardResultConsumerFactory());
+        factory.setCommonErrorHandler(dashboardErrorHandler(kafkaTemplate, recoveryHandler));
+        return factory;
+    }
+
+    private CommonErrorHandler dashboardErrorHandler(
+            KafkaTemplate<String, Object> kafkaTemplate,
+            DashboardResultRecoveryHandler recoveryHandler) {
+
+        DeadLetterPublishingRecoverer dltRecoverer = new DeadLetterPublishingRecoverer(kafkaTemplate);
+
+        DefaultErrorHandler handler = new DefaultErrorHandler((record, ex) -> {
+            dltRecoverer.accept(record, ex);
+            if (record.value() instanceof DashboardResultMessage message) {
+                recoveryHandler.recover(message);
+            }
+        }, new FixedBackOff(0L, 3L));
+
+        handler.setRetryListeners((record, ex, deliveryAttempt) ->
+                log.warn("[Dashboard] Kafka 재시도 - {}번째 시도, 원인: {}", deliveryAttempt, ex.getMessage())
         );
 
         return handler;
