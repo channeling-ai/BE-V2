@@ -1,4 +1,4 @@
-package channeling.be.domain.recommend.presentation;
+package channeling.be.domain.recommend.presentation.dto;
 
 import channeling.be.domain.recommend.domain.RecommendReport;
 

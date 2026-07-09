@@ -3,6 +3,8 @@ package channeling.be.domain.recommend.presentation;
 import channeling.be.domain.auth.annotation.LoginMember;
 import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.member.domain.Member;
+import channeling.be.domain.recommend.presentation.dto.RecommendReportResDTO;
+import channeling.be.domain.recommend.presentation.dto.RecommendResDTO;
 import channeling.be.domain.report.presentation.ReportResDto;
 import channeling.be.response.exception.handler.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;

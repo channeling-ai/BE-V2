@@ -5,6 +5,7 @@ import channeling.be.domain.recommend.domain.ChannelPool;
 import channeling.be.domain.recommend.domain.PoolVideo;
 import channeling.be.domain.recommend.domain.RecommendReport;
 import channeling.be.domain.recommend.domain.RecommendReportStatus;
+import channeling.be.domain.recommend.presentation.dto.RecommendReportConverter;
 import channeling.be.domain.report.presentation.ReportResDto;
 import channeling.be.domain.video.domain.VideoCategory;
 import com.fasterxml.jackson.databind.DeserializationFeature;

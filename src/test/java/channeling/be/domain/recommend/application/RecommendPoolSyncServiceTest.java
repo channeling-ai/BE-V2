@@ -23,12 +23,13 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
-class RecommendPoolServiceTest {
+class RecommendPoolSyncServiceTest {
 
     @Mock YoutubeApiKeyUtil youtube;
     @Mock ChannelPoolRepository channelPoolRepository;
     @Mock RecommendPoolWriter writer;
-    @InjectMocks RecommendPoolService recommendPoolService;
+    @InjectMocks
+    RecommendPoolSyncService recommendPoolSyncService;
 
     @Test
     void discover_fetchesEachCategoryAndDelegatesToWriter() {
@@ -38,12 +39,12 @@ class RecommendPoolServiceTest {
         );
         given(youtube.getMostPopularByCategory(VideoCategory.GAMING.getId())).willReturn(gaming);
 
-        recommendPoolService.discover();
+        recommendPoolSyncService.discover();
 
         // 화이트리스트 전 카테고리를 조회하고, 각 카테고리 결과를 writer에 위임
         verify(youtube).getMostPopularByCategory(VideoCategory.GAMING.getId());
         verify(writer).upsertCategory(VideoCategory.GAMING, gaming);
-        verify(writer, org.mockito.Mockito.times(RecommendPoolService.WHITELIST.size()))
+        verify(writer, org.mockito.Mockito.times(RecommendPoolSyncService.WHITELIST.size()))
             .upsertCategory(any(VideoCategory.class), any());
     }
 
@@ -57,7 +58,7 @@ class RecommendPoolServiceTest {
             new ChannelStat("c2", null)   // 구독자수 없는 채널은 맵에서 제외돼야 함
         ));
 
-        recommendPoolService.classify();
+        recommendPoolSyncService.classify();
 
         ArgumentCaptor<java.util.Map<String, Long>> captor = ArgumentCaptor.forClass(java.util.Map.class);
         verify(writer).applyStats(captor.capture());
@@ -68,7 +69,7 @@ class RecommendPoolServiceTest {
     void classify_skipsWhenNoPendingChannel() {
         given(channelPoolRepository.findBySubscriberCountIsNull()).willReturn(List.of());
 
-        recommendPoolService.classify();
+        recommendPoolSyncService.classify();
 
         verify(youtube, org.mockito.Mockito.never()).getChannelStats(any());
         verify(writer, org.mockito.Mockito.never()).applyStats(any());
@@ -84,7 +85,7 @@ class RecommendPoolServiceTest {
         );
         given(youtube.getLeaderActivities("c1")).willReturn(uploads);
 
-        recommendPoolService.collectLeaders();
+        recommendPoolSyncService.collectLeaders();
 
         verify(youtube).getLeaderActivities("c1");
         verify(writer).upsertLeaderVideos(leader, uploads);

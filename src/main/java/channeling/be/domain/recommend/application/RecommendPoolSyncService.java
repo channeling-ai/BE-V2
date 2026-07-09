@@ -14,10 +14,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+// 추천 풀 수집 오케스트레이터: YouTube 외부 API 호출 → RecommendPoolWriter에 DB 반영 위임(트랜잭션 밖).
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class RecommendPoolService {
+public class RecommendPoolSyncService {
 
     // KR mostPopular 발굴 대상 화이트리스트 (~14개)
     public static final List<VideoCategory> WHITELIST = List.of(

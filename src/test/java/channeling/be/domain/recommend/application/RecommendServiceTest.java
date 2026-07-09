@@ -30,7 +30,7 @@ class RecommendServiceTest {
 
     @Mock ChannelRepository channelRepository;
     @Mock PoolVideoRepository poolVideoRepository;
-    @InjectMocks RecommendService recommendService;
+    @InjectMocks RecommendServiceImpl recommendService;
 
     @Test
     void getRivalVideos_computesBandFromSubscriberCount() {

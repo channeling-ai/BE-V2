@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-// 추천 풀 DB 쓰기 전담(트랜잭션 경계). 외부 API 호출은 RecommendPoolService가 트랜잭션 밖에서 담당한다.
+// 추천 풀 DB 쓰기 전담(트랜잭션 경계). 외부 API 호출은 RecommendPoolCollector가 트랜잭션 밖에서 담당한다.
 @Component
 @RequiredArgsConstructor
 public class RecommendPoolWriter {

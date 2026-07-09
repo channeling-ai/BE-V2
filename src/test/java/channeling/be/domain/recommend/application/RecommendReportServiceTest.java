@@ -6,7 +6,7 @@ import channeling.be.domain.recommend.domain.RecommendReport;
 import channeling.be.domain.recommend.domain.RecommendReportStatus;
 import channeling.be.domain.recommend.domain.repository.PoolVideoRepository;
 import channeling.be.domain.recommend.domain.repository.RecommendReportRepository;
-import channeling.be.domain.recommend.presentation.RecommendReportResDTO;
+import channeling.be.domain.recommend.presentation.dto.RecommendReportResDTO;
 import channeling.be.global.infrastructure.kafka.dto.producer.RecommendReportKafkaEvent;
 import channeling.be.response.exception.GeneralException;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ class RecommendReportServiceTest {
     @Mock RecommendReportRepository recommendReportRepository;
     @Mock RecommendReportWriter reportWriter;
     @Mock ApplicationEventPublisher eventPublisher;
-    @InjectMocks RecommendReportService recommendReportService;
+    @InjectMocks RecommendReportServiceImpl recommendReportService;
 
     private PoolVideo poolVideo(String youtubeVideoId) {
         return PoolVideo.builder().youtubeVideoId(youtubeVideoId).build();

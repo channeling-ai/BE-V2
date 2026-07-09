@@ -5,6 +5,9 @@ import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.member.domain.Member;
 import channeling.be.domain.recommend.application.RecommendReportService;
 import channeling.be.domain.recommend.application.RecommendService;
+import channeling.be.domain.recommend.presentation.dto.RecommendConverter;
+import channeling.be.domain.recommend.presentation.dto.RecommendReportResDTO;
+import channeling.be.domain.recommend.presentation.dto.RecommendResDTO;
 import channeling.be.domain.report.presentation.ReportResDto;
 import channeling.be.response.exception.handler.ApiResponse;
 import lombok.RequiredArgsConstructor;
@@ -28,13 +31,13 @@ public class RecommendController implements RecommendSwagger {
     @Override
     @GetMapping
     public ApiResponse<List<RecommendResDTO.RivalVideo>> getRivalVideos(@LoginMember Member loginMember) {
-        return ApiResponse.onSuccess(RecommendResDTO.from(recommendService.getRivalVideos(loginMember)));
+        return ApiResponse.onSuccess(RecommendConverter.toRivalVideoList(recommendService.getRivalVideos(loginMember)));
     }
 
     @Override
     @GetMapping("/leaders")
     public ApiResponse<List<RecommendResDTO.LeaderVideo>> getLeaderVideos(@LoginMember Member loginMember) {
-        return ApiResponse.onSuccess(RecommendResDTO.fromLeaders(recommendService.getLeaderVideos(loginMember)));
+        return ApiResponse.onSuccess(RecommendConverter.toLeaderVideoList(recommendService.getLeaderVideos(loginMember)));
     }
 
     @Override
