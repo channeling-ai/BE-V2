@@ -58,9 +58,4 @@ public class RecommendReport extends BaseEntity {
     public void fail() {
         this.status = RecommendReportStatus.FAILED;
     }
-
-    public void reopen(PoolVideo poolVideo) {
-        this.poolVideo = poolVideo;
-        this.status = RecommendReportStatus.PENDING;
-    }
 }

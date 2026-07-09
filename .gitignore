@@ -42,6 +42,8 @@ out/
 
 ### log ###
 /logs
+/docs/local
 
 .claude
+CLAUDE.md
 

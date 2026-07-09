@@ -18,6 +18,8 @@ spring:
       recommend-report-result: ${KAFKA_RECOMMEND_REPORT_RESULT_TOPIC:recommend-report-result-v2}
       partitions: ${KAFKA_TOPIC_PARTITIONS:1}
       replicas: ${KAFKA_TOPIC_REPLICAS:1}
+  flyway:
+    out-of-order: true
 
 # K8s liveness/readiness probe용 actuator 설정
 # probes.enabled=true → /actuator/health/{liveness,readiness} 그룹 활성화

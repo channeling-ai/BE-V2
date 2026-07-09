@@ -48,13 +48,6 @@ public class RecommendReportConverter {
     public ReportResDto.AnalysisReport toAnalysis(RecommendReport report, PoolVideo poolVideo) {
         return new ReportResDto.AnalysisReport(
                 report.getId(),
-                new ReportResDto.AnalysisReport.VideoInfo(
-                        poolVideo.getTitle(),
-                        poolVideo.getCategory(),
-                        poolVideo.getChannelPool() != null ? poolVideo.getChannelPool().getChannelTitle() : null,
-                        report.getUpdatedAt(),
-                        toUploadedAgo(poolVideo.getPublishedAt())
-                ),
                 null, // retentionGraph: 추천 리포트는 생성하지 않음
                 null, // viewerRetentionAnalysis: 추천 리포트는 생성하지 않음
                 report.getOptimizationJson()

@@ -16,7 +16,6 @@ import channeling.be.response.exception.handler.RecommendHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,18 +29,20 @@ public class RecommendReportService {
 
     // 생성 완료 후 이 기간이 지나면 stale로 보고 재생성 허용 (lazy)
     private static final Duration STALE_AFTER = Duration.ofDays(7);
+    // PENDING이 이 기간 이상 고착되면 stuck(서버 다운/오류로 전이 실패)으로 보고 재선점 허용
+    private static final Duration STUCK_AFTER = Duration.ofMinutes(30);
 
     private final PoolVideoRepository poolVideoRepository;
     private final RecommendReportRepository recommendReportRepository;
-    private final RecommendReportWriter reportWriter;
     private final RecommendReportConverter reportConverter;
     private final ApplicationEventPublisher eventPublisher;
 
     /**
      * 추천 영상 클릭 시 리포트 생성/조회.
-     * - COMPLETED & fresh → 캐시 반환 (LLM 호출 0)
-     * - PENDING → 생성 중 응답
-     * - 없음/stale/FAILED → PENDING 선점 후 Kafka 발행 → 생성 시작 응답
+     * 재생성 대상 판정(최초생성/stale/FAILED/stuck)과 동시성 제어를 단일 원자 upsert로 처리하고,
+     * 선점에 성공한 요청만 Kafka를 발행한다.
+     * - fresh COMPLETED / 진행 중 PENDING → 재생성 없이 식별자만 반환 (LLM 호출 0)
+     * - 없음/stale COMPLETED/FAILED/stuck PENDING → PENDING 선점 후 Kafka 발행 → 생성 시작 응답
      */
     @Transactional
     public RecommendReportResDTO.Created generate(Member member, Long poolVideoId) {
@@ -50,33 +51,16 @@ public class RecommendReportService {
 
         String youtubeVideoId = poolVideo.getYoutubeVideoId();
 
-        RecommendReport existing = recommendReportRepository.findByYoutubeVideoId(youtubeVideoId).orElse(null);
-        if (existing != null) {
-            // COMPLETED & fresh, 또는 PENDING(진행 중) → 재생성 없이 식별자만 반환
-            boolean cachedOrInProgress =
-                    (existing.getStatus() == RecommendReportStatus.COMPLETED && isFresh(existing))
-                            || existing.getStatus() == RecommendReportStatus.PENDING;
-            if (!cachedOrInProgress) {
-                // stale COMPLETED 또는 FAILED → 재생성
-                existing.reopen(poolVideo);
-                publish(existing, member.getId());
-            }
-            return RecommendReportResDTO.Created.of(existing);
-        }
+        LocalDateTime now = LocalDateTime.now();
+        int won = recommendReportRepository.preemptPending(
+                youtubeVideoId, poolVideoId, now, now.minus(STALE_AFTER), now.minus(STUCK_AFTER));
 
-        // 최초 생성 — unique(youtube_video_id) 선점으로 동시 MISS 중복 생성 방지.
-        // 삽입은 REQUIRES_NEW(reportWriter)로 분리 — 충돌 시 현재 트랜잭션이 오염되지 않아 안전하게 재조회한다.
-        RecommendReport report;
-        try {
-            report = reportWriter.insertPending(youtubeVideoId, poolVideoId);
-        } catch (DataIntegrityViolationException e) {
-            // 동시 요청이 먼저 선점 → 진행 중으로 간주, 식별자만 반환
-            RecommendReport concurrent = recommendReportRepository.findByYoutubeVideoId(youtubeVideoId)
-                    .orElseThrow(() -> new RecommendHandler(ErrorStatus._POOL_VIDEO_NOT_FOUND));
-            return RecommendReportResDTO.Created.of(concurrent);
-        }
+        RecommendReport report = recommendReportRepository.findByYoutubeVideoId(youtubeVideoId)
+                .orElseThrow(() -> new RecommendHandler(ErrorStatus._RECOMMEND_REPORT_NOT_FOUND));
 
-        publish(report, member.getId());
+        if (won == 1) {
+            publish(report, member.getId());
+        }
         return RecommendReportResDTO.Created.of(report);
     }
 
@@ -121,11 +105,6 @@ public class RecommendReportService {
             throw new RecommendHandler(ErrorStatus._RECOMMEND_REPORT_NOT_READY);
         }
         return report;
-    }
-
-    private boolean isFresh(RecommendReport report) {
-        LocalDateTime generatedAt = report.getGeneratedAt();
-        return generatedAt != null && generatedAt.isAfter(LocalDateTime.now().minus(STALE_AFTER));
     }
 
     private void publish(RecommendReport report, Long userId) {
