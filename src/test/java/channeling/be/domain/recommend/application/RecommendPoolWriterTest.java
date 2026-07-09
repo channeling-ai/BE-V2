@@ -17,7 +17,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,17 +46,21 @@ class RecommendPoolWriterTest {
 
     @Test
     void upsertCategory_insertsNewVideoAndChannelOncePerId() {
-        given(channelPoolRepository.findByYoutubeChannelId("c1")).willReturn(Optional.empty());
         given(channelPoolRepository.save(any())).willAnswer(i -> i.getArgument(0));
-        given(poolVideoRepository.findByYoutubeVideoId("v1")).willReturn(Optional.empty());
 
+        // 같은 채널(c1)에서 영상 2건
         writer.upsertCategory(VideoCategory.GAMING, List.of(
-            new PopularVideoItem("v1", "t", "thumb", 100L, LocalDateTime.now(), "c1", "chan", null)
+            new PopularVideoItem("v1", "t", "thumb", 100L, LocalDateTime.now(), "c1", "chan", null),
+            new PopularVideoItem("v2", "t2", "thumb2", 200L, LocalDateTime.now(), "c1", "chan", null)
         ));
 
-        verify(poolVideoRepository).deleteByCategoryAndSource(VideoCategory.GAMING, RecommendSource.RIVAL);
-        verify(channelPoolRepository).save(any(ChannelPool.class));
-        verify(poolVideoRepository).save(any(PoolVideo.class));
+        verify(poolVideoRepository)
+            .deleteByCategoryAndSourceAndYoutubeVideoIdNotIn(
+                VideoCategory.GAMING, RecommendSource.RIVAL, List.of("v1", "v2"));
+        // 동일 채널은 한 번만 저장(배치 dedup)
+        verify(channelPoolRepository, org.mockito.Mockito.times(1)).save(any(ChannelPool.class));
+        // 신규 영상 2건 저장
+        verify(poolVideoRepository, org.mockito.Mockito.times(2)).save(any(PoolVideo.class));
     }
 
     @Test
@@ -65,14 +68,13 @@ class RecommendPoolWriterTest {
         writer.upsertCategory(VideoCategory.GAMING, List.of());
 
         verify(poolVideoRepository, org.mockito.Mockito.never())
-            .deleteByCategoryAndSource(any(), any());
+            .deleteByCategoryAndSourceAndYoutubeVideoIdNotIn(any(), any(), any());
     }
 
     @Test
     void upsertLeaderVideos_insertsNewVideoWithLeaderSource() {
         ChannelPool leader = ChannelPool.builder()
             .youtubeChannelId("c1").category(VideoCategory.GAMING).isLeader(true).build();
-        given(poolVideoRepository.findByYoutubeVideoId("v1")).willReturn(Optional.empty());
 
         writer.upsertLeaderVideos(leader, List.of(
             new PopularVideoItem("v1", "t", "thumb", null, LocalDateTime.now(), "c1", "chan", null)

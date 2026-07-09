@@ -11,6 +11,9 @@ import java.util.Optional;
 public interface ChannelPoolRepository extends JpaRepository<ChannelPool, Long> {
     Optional<ChannelPool> findByYoutubeChannelId(String youtubeChannelId);
 
+    // 쓰기 배치 upsert용: 이번 수집 대상 채널 일괄 조회(아이템당 개별 SELECT 방지)
+    List<ChannelPool> findByYoutubeChannelIdIn(List<String> youtubeChannelIds);
+
     List<ChannelPool> findBySubscriberCountIsNull();
 
     List<ChannelPool> findByIsLeaderTrue();
