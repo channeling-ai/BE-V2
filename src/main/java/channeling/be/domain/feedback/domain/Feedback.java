@@ -4,6 +4,10 @@ import channeling.be.domain.common.BaseEntity;
 import channeling.be.domain.member.domain.Member;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.util.List;
 
 @Entity
 @Getter
@@ -25,6 +29,7 @@ public class Feedback extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String contactInfo; // 연락처 정보 (카카오톡, 인스타그램, 이메일 등)
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
-    private String imageUrls; // 첨부 이미지 S3 URL의 JSON 배열 문자열
+    private List<String> imageUrls; // 첨부 이미지 S3 URL 목록 (jsonb로 저장, Hibernate가 직렬화 담당)
 }

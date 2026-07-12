@@ -15,3 +15,6 @@ CREATE TABLE IF NOT EXISTS feedback
     contact_info text,
     image_urls   jsonb
 );
+
+-- FK(member_id) 조회/삭제 성능 (회원별 피드백 조회, 탈퇴 시 정리 등) 대비 인덱스.
+CREATE INDEX IF NOT EXISTS idx_feedback_member_id ON feedback (member_id);
