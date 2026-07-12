@@ -74,7 +74,12 @@ public enum ErrorStatus implements BaseErrorCode {
     //대시보드 관련 에러
     _DASHBOARD_NOT_FOUND(HttpStatus.NOT_FOUND, "DASHBOARD404", "대시보드 데이터가 아직 없습니다."),
     _SUGGESTION_NOT_FOUND(HttpStatus.NOT_FOUND, "SUGGESTION404", "존재하지 않는 제안입니다."),
-    _SUGGESTION_NOT_MEMBER(HttpStatus.FORBIDDEN, "SUGGESTION403", "해당 제안을 소유한 멤버가 아닙니다.")
+    _SUGGESTION_NOT_MEMBER(HttpStatus.FORBIDDEN, "SUGGESTION403", "해당 제안을 소유한 멤버가 아닙니다."),
+
+    //피드백 관련 에러
+    _FEEDBACK_IMAGE_TYPE_INVALID(HttpStatus.BAD_REQUEST, "FEEDBACK400", "이미지는 JPG, JPEG, PNG 형식만 허용됩니다."),
+    _FEEDBACK_IMAGE_COUNT_EXCEEDED(HttpStatus.BAD_REQUEST, "FEEDBACK401", "이미지는 최대 5개까지 첨부할 수 있습니다."),
+    _FEEDBACK_IMAGE_SIZE_EXCEEDED(HttpStatus.BAD_REQUEST, "FEEDBACK402", "이미지 총 용량이 초과되었습니다. (총 최대 50MB)")
     ;
 
 
