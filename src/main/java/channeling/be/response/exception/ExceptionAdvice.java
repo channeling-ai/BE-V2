@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.util.LinkedHashMap;
@@ -80,6 +81,15 @@ public class ExceptionAdvice extends ResponseEntityExceptionHandler {
                 request);
     }
 
+
+    /**
+     * multipart 요청 용량 초과 처리 (spring.servlet.multipart 한도 초과 시 발생)
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Object> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e, WebRequest request) {
+        log.warn("업로드 용량 초과: {}", e.getMessage());
+        return handleExceptionInternalConstraint(e, ErrorStatus._FEEDBACK_IMAGE_SIZE_EXCEEDED, HttpHeaders.EMPTY, request);
+    }
 
     //그 외의 모든 예외에 대해서 작동하는 에러 핸들러
     @ExceptionHandler

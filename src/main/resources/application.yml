@@ -3,6 +3,10 @@ spring:
     name: channeling-be
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:db,s3,oauth,jwt}
+  servlet:
+    multipart:
+      max-file-size: 50MB      # 이미지 파일당 최대 50MB
+      max-request-size: 55MB   # 요청 총합 (총 50MB + form 필드 여유분)
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     topic:
