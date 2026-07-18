@@ -113,6 +113,36 @@ public class DashboardResultKafkaConsumer {
         log.info("[Dashboard] scores 저장 완료 - channelId: {}, date: {}, {} subscriberDelta={}",
                 channel.getId(), dashboardDate, fmtScores(payload.scores()),
                 payload.subscriberDelta() == null ? "N/A" : payload.subscriberDelta());
+
+        upsertGraphPoints(channel.getId(), payload.graphPoints());
+    }
+
+    /**
+     * 그래프 소급 포인트 upsert (오늘 제외). 존재 여부를 미리 조회할 필요 없이 전부 시도한다 —
+     * 행이 없으면 새로 만들고, 있으면 NULL인 컬럼만 채운다(이미 값이 있는 컬럼은 유지).
+     * "행은 있지만 점수가 전부 NULL인 빈 행"(예: 예전 raw_metrics 백필의 잔재)도 이 경로로
+     * 채워진다 — {@link ChannelDashboardRepository#upsertGraphPointFillMissing} 참고.
+     */
+    private void upsertGraphPoints(Long channelId, List<DashboardScoresPayload.GraphPoint> graphPoints) {
+        if (graphPoints == null || graphPoints.isEmpty()) {
+            log.warn("[Dashboard] graphPoints 없음 - channelId: {}", channelId);
+            return;
+        }
+        for (DashboardScoresPayload.GraphPoint point : graphPoints) {
+            DashboardScoresPayload.GraphScores s = point.scores();
+            dashboardRepository.upsertGraphPointFillMissing(
+                    channelId,
+                    LocalDate.parse(point.date()),
+                    s != null ? s.growth() : null,
+                    s != null ? s.algorithm() : null,
+                    s != null ? s.retention() : null,
+                    s != null ? s.engagement() : null,
+                    s != null ? s.inflow() : null,
+                    s != null ? s.upload() : null
+            );
+        }
+        log.info("[Dashboard] graphPoints upsert 시도 완료 - channelId: {}, 개수: {}",
+                channelId, graphPoints.size());
     }
 
     /** 점수 요약 로깅: "growth=72(+5) algorithm=N/A ..." */
