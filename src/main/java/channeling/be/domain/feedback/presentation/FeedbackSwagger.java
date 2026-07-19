@@ -6,7 +6,7 @@ import channeling.be.response.exception.handler.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 
 @Tag(name = "피드백 API", description = "피드백(문의사항, 제안사항, 문제점) 관련 API입니다.")
@@ -19,10 +19,10 @@ public interface FeedbackSwagger {
             - contactInfo: 선택, 최대 100자
             - images: 선택, JPG/JPEG/PNG만 허용, 최대 5개, 총 최대 50MB
             """)
-    @PostMapping(value = "", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping("")
     ApiResponse<FeedbackResDto.CreateFeedbackResDto> createFeedback(
             @Parameter(description = "피드백 등록 요청 (multipart/form-data)")
-            FeedbackReqDto.CreateFeedbackReqDto dto,
+            @ModelAttribute FeedbackReqDto.CreateFeedbackReqDto dto,
             @Parameter(hidden = true)
             @LoginMember Member loginMember);
 }
