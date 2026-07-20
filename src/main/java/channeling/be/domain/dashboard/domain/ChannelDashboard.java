@@ -50,6 +50,9 @@ public class ChannelDashboard extends BaseEntity {
 
     private Integer subscriberDelta; // 한 달(28일) 구독자 순증감. 데이터 부족 → null
 
+    @Column(columnDefinition = "text")
+    private String situationSummary; // "현재 채널 상황 정리" 종합 문단. 생성 실패해도 null로 두고 카드는 그대로 발행 (SITUATION_SUMMARY_SPEC.md)
+
     /**
      * FastAPI가 윈도우 롤링 SUM으로 계산한 12개 점수를 저장.
      * 각 값은 nullable (YPP 미지원·데이터 부족·신규 채널이면 null).
@@ -77,6 +80,11 @@ public class ChannelDashboard extends BaseEntity {
     /** 한 달(28일) 구독자 순증감 기록. 데이터 부족이면 null. */
     public void updateSubscriberDelta(Integer subscriberDelta) {
         this.subscriberDelta = subscriberDelta;
+    }
+
+    /** "현재 채널 상황 정리" 종합 문단 기록. 생성 실패했으면 null. */
+    public void updateSituationSummary(String situationSummary) {
+        this.situationSummary = situationSummary;
     }
 
     /**

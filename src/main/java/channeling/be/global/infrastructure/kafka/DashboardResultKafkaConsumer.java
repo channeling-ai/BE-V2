@@ -195,8 +195,11 @@ public class DashboardResultKafkaConsumer {
                     .build());
         }
 
-        log.info("[Dashboard] suggestions 저장 완료 - channelId: {}, date: {}, 개수: {}",
-                message.channelId(), dashboardDate, items.size());
+        dashboard.updateSituationSummary(payload.summaryMessage());
+
+        log.info("[Dashboard] suggestions 저장 완료 - channelId: {}, date: {}, 개수: {}, situationSummary: {}",
+                message.channelId(), dashboardDate, items.size(),
+                payload.summaryMessage() == null ? "N/A" : "있음");
     }
 
     private String jsonToString(JsonNode node) {

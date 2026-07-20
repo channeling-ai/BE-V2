@@ -84,7 +84,7 @@ public class DashboardServiceImpl implements DashboardService {
         log.info("[DashboardService] suggestion 조회 완료 - memberId: {}, dashboardId: {}, count: {}",
                 member.getId(), dashboard.getId(), suggestions.size());
 
-        return DashboardConverter.toSuggestionList(suggestions);
+        return DashboardConverter.toSuggestionList(dashboard, suggestions);
     }
 
     @Override
