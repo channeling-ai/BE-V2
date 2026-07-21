@@ -52,4 +52,9 @@ public class Video extends BaseEntity {
 
     @Column(length = 5000)
     private String description; // 영상 설명
+
+    // 롱폼/숏폼 구분: SHORTS 카테고리가 아니면 모두 롱폼으로 간주 (채널 영상/리포트 목록 필터와 동일 규칙)
+    public VideoType getVideoType() {
+        return VideoCategory.SHORTS.equals(videoCategory) ? VideoType.SHORTS : VideoType.LONG;
+    }
 }
