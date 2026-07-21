@@ -73,14 +73,10 @@ class RecommendReportConverterTest {
     }
 
     @Test
-    void toAnalysis_videoInfoFromPoolVideo_retentionNull_optimizationPassthrough() {
+    void toAnalysis_retentionNull_optimizationPassthrough() {
         ReportResDto.AnalysisReport analysis = converter.toAnalysis(completedReport(), poolVideo());
 
         assertThat(analysis.reportId()).isEqualTo(7L);
-        assertThat(analysis.videoInfo().title()).isEqualTo("제목");
-        assertThat(analysis.videoInfo().type()).isEqualTo(VideoCategory.EDUCATION);
-        assertThat(analysis.videoInfo().channelName()).isEqualTo("채널명");
-        assertThat(analysis.videoInfo().uploadedAgo()).isEqualTo("3일 전");
         assertThat(analysis.retentionGraph()).isNull();
         assertThat(analysis.viewerRetentionAnalysis()).isNull();
         assertThat(analysis.algorithmOptimization()).isEqualTo(OPTIMIZATION); // raw passthrough

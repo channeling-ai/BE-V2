@@ -28,6 +28,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -106,7 +107,7 @@ class ReportServiceImplTest {
 
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
-        given(reportRepository.findByVideo_IdAndStartDateAndEndDate(1L, START_DATE, END_DATE))
+        given(reportRepository.findByVideoAndPeriod(1L, START_DATE, END_DATE))
                 .willReturn(Optional.of(existing));
         given(taskRepository.findByReportId(5L))
                 .willReturn(Optional.of(taskWithStatus(TaskStatus.PENDING, TaskStatus.PENDING, TaskStatus.COMPLETED)));
@@ -125,11 +126,11 @@ class ReportServiceImplTest {
 
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
-        given(reportRepository.findByVideo_IdAndStartDateAndEndDate(1L, START_DATE, END_DATE))
+        given(reportRepository.findByVideoAndPeriod(1L, START_DATE, END_DATE))
                 .willReturn(Optional.of(existing));
         given(taskRepository.findByReportId(5L))
                 .willReturn(Optional.of(taskWithStatus(TaskStatus.COMPLETED, TaskStatus.COMPLETED, TaskStatus.COMPLETED)));
-        given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
+        given(reportRepository.findLatestByVideoAndMember(1L, adminMember.getId(), Limit.of(1)))
                 .willReturn(Optional.empty());
         given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
         given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
@@ -149,7 +150,7 @@ class ReportServiceImplTest {
 
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
-        given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
+        given(reportRepository.findLatestByVideoAndMember(1L, adminMember.getId(), Limit.of(1)))
                 .willReturn(Optional.empty());
         given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
         given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
@@ -171,9 +172,9 @@ class ReportServiceImplTest {
 
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
-        given(reportRepository.findByVideo_IdAndStartDateAndEndDate(1L, START_DATE, END_DATE))
+        given(reportRepository.findByVideoAndPeriod(1L, START_DATE, END_DATE))
                 .willReturn(Optional.empty());
-        given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
+        given(reportRepository.findLatestByVideoAndMember(1L, adminMember.getId(), Limit.of(1)))
                 .willReturn(Optional.of(previousReport));
         given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
         given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
@@ -194,7 +195,7 @@ class ReportServiceImplTest {
 
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
-        given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
+        given(reportRepository.findLatestByVideoAndMember(1L, adminMember.getId(), Limit.of(1)))
                 .willReturn(Optional.empty());
         given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
         given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
@@ -231,7 +232,7 @@ class ReportServiceImplTest {
         given(reportRepository.countMonthlyReports(eq(2L), any(LocalDateTime.class))).willReturn(0L);
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, 2L)).willReturn(Optional.of(video));
-        given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, 2L))
+        given(reportRepository.findLatestByVideoAndMember(1L, 2L, Limit.of(1)))
                 .willReturn(Optional.empty());
         given(redisUtil.getGoogleAccessTokenExpire(2L)).willReturn(300L);
         given(redisUtil.getGoogleAccessToken(2L)).willReturn("token");
@@ -252,7 +253,7 @@ class ReportServiceImplTest {
 
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
-        given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
+        given(reportRepository.findLatestByVideoAndMember(1L, adminMember.getId(), Limit.of(1)))
                 .willReturn(Optional.empty());
         given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
         given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
@@ -270,7 +271,7 @@ class ReportServiceImplTest {
 
         given(videoRepository.existsById(1L)).willReturn(true);
         given(videoRepository.findByIdWithMemberId(1L, adminMember.getId())).willReturn(Optional.of(video));
-        given(reportRepository.findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(1L, adminMember.getId()))
+        given(reportRepository.findLatestByVideoAndMember(1L, adminMember.getId(), Limit.of(1)))
                 .willReturn(Optional.empty());
         given(redisUtil.getGoogleAccessTokenExpire(adminMember.getId())).willReturn(300L);
         given(redisUtil.getGoogleAccessToken(adminMember.getId())).willReturn("token");
