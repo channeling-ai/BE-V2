@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import channeling.be.domain.video.domain.Video;
 import channeling.be.domain.video.domain.VideoCategory;
+import channeling.be.domain.video.domain.VideoType;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 public class VideoResDTO {
@@ -66,6 +67,8 @@ public class VideoResDTO {
 		String  videoThumbnailUrl,
 		@Schema(description = "비디오 카테고리")
 		VideoCategory videoCategory,
+		@Schema(description = "롱폼/숏폼 구분 (LONG: 롱폼, SHORTS: 숏폼)")
+		VideoType videoType,
 		@Schema(description = "비디오 조회수")
 		Long viewCount,
 		@Schema(description = "비디오 업로드 날짜")
@@ -82,6 +85,7 @@ public class VideoResDTO {
 				video.getTitle(),
 				video.getThumbnail(),
 				video.getVideoCategory(),
+				video.getVideoType(),
 				video.getView(),
 				video.getUploadDate(),
 				video.getChannel().getName(),
