@@ -4,9 +4,28 @@ import java.time.LocalDateTime;
 
 import channeling.be.domain.channel.domain.Channel;
 import channeling.be.domain.report.domain.Report;
+import channeling.be.domain.report.domain.repository.ReportRepository;
 import channeling.be.domain.video.domain.VideoCategory;
 
 public class ReportResDTO {
+	public record VideoReportBrief(
+		Long videoId,
+		String videoTitle,
+		String videoThumbnailUrl,
+		Long reportCount,
+		LocalDateTime uploadDate
+	) {
+		public static VideoReportBrief from(ReportRepository.VideoReportSummary summary) {
+			return new VideoReportBrief(
+				summary.getVideoId(),
+				summary.getTitle(),
+				summary.getThumbnailUrl(),
+				summary.getReportCount(),
+				summary.getUploadDate()
+			);
+		}
+	}
+
 	public record ReportBrief(
 		Long reportId,
 		String channelName,

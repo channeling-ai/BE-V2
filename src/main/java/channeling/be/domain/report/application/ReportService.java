@@ -5,18 +5,15 @@ import channeling.be.domain.member.domain.Member;
 import channeling.be.domain.report.domain.PageType;
 import channeling.be.domain.report.domain.Report;
 import channeling.be.domain.report.presentation.ReportResDto;
+import channeling.be.domain.report.presentation.dto.ReportResDTO;
+import channeling.be.domain.video.domain.VideoType;
+import org.springframework.data.domain.Page;
 
 import java.time.LocalDate;
 
-import org.springframework.data.domain.Page;
-
-import channeling.be.domain.report.presentation.dto.ReportResDTO;
-import channeling.be.domain.video.domain.VideoCategory;
-import channeling.be.domain.video.domain.VideoType;
-
 public interface ReportService {
 
-	Page<ReportResDTO.ReportBrief> getChannelReportListByType(
+	Page<ReportResDTO.VideoReportBrief> getChannelReportListByType(
 		Long channelId,
 		VideoType type,
 		int page,
