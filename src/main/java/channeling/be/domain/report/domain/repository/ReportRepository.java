@@ -1,15 +1,14 @@
 package channeling.be.domain.report.domain.repository;
 
 import channeling.be.domain.report.domain.Report;
-import channeling.be.domain.video.domain.Video;
-import channeling.be.domain.video.domain.VideoCategory;
-
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -26,25 +25,37 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     Optional<Report> findByReportAndMember(@Param("reportId") Long reportId, @Param("memberId") Long memberId);
 
 
-    Page<Report> findByVideoChannelIdAndVideoVideoCategoryOrderByUpdatedAtDesc(
-		Long channelId,
-		VideoCategory category,
-		Pageable pageable
-	);
-
-	Page<Report> findByVideoChannelIdAndVideoVideoCategoryNotOrderByUpdatedAtDesc(
-		Long channelId,
-		VideoCategory category,
-		Pageable pageable
-	);
-
-	@Query("""
-    SELECT r
-    FROM Report r
-    JOIN Task t ON t.report = r
-    WHERE t.id = :taskId
+	@Query(value = """
+    SELECT v.id AS videoId, v.title AS title, v.thumbnail AS thumbnailUrl, v.uploadDate AS uploadDate, COUNT(r) AS reportCount
+    FROM Report r JOIN r.video v
+    WHERE v.channel.id = :channelId
+      AND (:isShorts IS NULL
+           OR (:isShorts = TRUE AND v.videoCategory = channeling.be.domain.video.domain.VideoCategory.SHORTS)
+           OR (:isShorts = FALSE AND v.videoCategory <> channeling.be.domain.video.domain.VideoCategory.SHORTS))
+    GROUP BY v.id, v.title, v.thumbnail, v.uploadDate
+    ORDER BY v.uploadDate DESC
+""",
+		countQuery = """
+    SELECT COUNT(DISTINCT v.id)
+    FROM Report r JOIN r.video v
+    WHERE v.channel.id = :channelId
+      AND (:isShorts IS NULL
+           OR (:isShorts = TRUE AND v.videoCategory = channeling.be.domain.video.domain.VideoCategory.SHORTS)
+           OR (:isShorts = FALSE AND v.videoCategory <> channeling.be.domain.video.domain.VideoCategory.SHORTS))
 """)
-	Optional<Report> findByTaskId(@Param("taskId") Long taskId);
+	Page<VideoReportSummary> findVideoReportSummaryByChannelId(
+		@Param("channelId") Long channelId,
+		@Param("isShorts") Boolean isShorts,
+		Pageable pageable
+	);
+
+	interface VideoReportSummary {
+		Long getVideoId();
+		String getTitle();
+		String getThumbnailUrl();
+		LocalDateTime getUploadDate();
+		Long getReportCount();
+	}
 
 	@Query("""
 	SELECT COUNT(r) 
@@ -63,10 +74,31 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 	List<Report> findAllByChannelId(@Param("channelId") Long channelId);
 
 	// 영상+멤버의 가장 최근(직전) 리포트 1건 — AI 비교분석(previousReportId)용
-	Optional<Report> findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(Long videoId, Long memberId);
+	@Query("""
+    SELECT r
+    FROM Report r
+    JOIN r.video v
+    JOIN v.channel c
+    WHERE v.id = :videoId AND c.member.id = :memberId
+    ORDER BY r.createdAt DESC
+""")
+	Optional<Report> findLatestByVideoAndMember(
+		@Param("videoId") Long videoId,
+		@Param("memberId") Long memberId,
+		Limit limit
+	);
 
 	// 동일 (영상, 분석기간) 리포트 1건 — unique 제약상 최대 1건. 중복/재생성 처리용
-	Optional<Report> findByVideo_IdAndStartDateAndEndDate(Long videoId, java.time.LocalDate startDate, java.time.LocalDate endDate);
+	@Query("""
+    SELECT r
+    FROM Report r
+    WHERE r.video.id = :videoId AND r.startDate = :startDate AND r.endDate = :endDate
+""")
+	Optional<Report> findByVideoAndPeriod(
+		@Param("videoId") Long videoId,
+		@Param("startDate") LocalDate startDate,
+		@Param("endDate") LocalDate endDate
+	);
 
 	// 리포트 리스트 조회 — 필요한 컬럼만 프로젝션하여 페이징 조회
 	@Query(value = """

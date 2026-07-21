@@ -101,7 +101,7 @@ class ReportUpdateOverviewTest {
 
         assertThat(report.getLeaveAnalyze()).isEqualTo("이탈분석내용");
         assertThat(report.getOptimization()).isEqualTo("최적화내용");
-        assertThat(report.getRetentionSummary()).isEqualTo("{\"retention\":true}");
+        assertThat(report.getRetentionGraph()).isEqualTo("{\"retention\":true}");
     }
 
     @Test

@@ -26,7 +26,7 @@ public class ChannelResDTO {
 		boolean hasNextPage,
 		long totalElements,
 		int totalPages,
-		List<ReportResDTO.ReportBrief> reportList
+		List<ReportResDTO.VideoReportBrief> reportList
 	) {
 	}
 

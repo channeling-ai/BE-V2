@@ -35,7 +35,6 @@ public class ChannelController implements ChannelSwagger{
 	private final ChannelService channelService;
 	private final ReportService reportService;
 
-	// TODO: 추후 유저 + 채널 연관 관계 확인 로직 필요
 	@GetMapping("/{channel-id}/videos")
 	@Override
 	public ApiResponse<ChannelResDTO.ChannelVideoList> getChannelVideos(
@@ -50,28 +49,15 @@ public class ChannelController implements ChannelSwagger{
 		return ApiResponse.onSuccess(ChannelConverter.toChannelVideoList(channelId, videoBriefPage));
 	}
 
-	// // TODO: 추후 유저 + 채널 연관 관계 확인 로직 필요
-  // @GetMapping("/{channel-id}/videos")
-  // @Operation(summary = "채널의 비디오 리스트 조회 API", description = "특정 채널의 비디오 리스트를 조회합니다.")
-  // public ApiResponse<ChannelResDTO.ChannelVideoList> getChannelVideos(
-  //   @PathVariable("channel-id") Long channelId,
-  //   @RequestParam(value = "type") VideoCategory type,
-  //   @RequestParam(value = "cursor",required = false) LocalDateTime cursor,
-  //   @RequestParam(value = "size", defaultValue = "8") int size) {
-  //   channelService.validateChannelByIdAndMember(channelId);
-  //   Slice<VideoResDTO.VideoBrief> videoBriefSlice = videoService.getChannelVideoListByTypeAfterCursor(channelId,type,cursor, size);
-  //   return ApiResponse.onSuccess(ChannelConverter.toChannelVideoList(channelId, videoBriefSlice));
-  // }
-
 	@GetMapping("/{channel-id}/reports")
-	@Operation(summary = "채널의 레포트 조회 API (page)", description = "특정 채널의 레포트 리스트를 페이지를 통해 조회합니다.")
+	@Operation(summary = "채널의 리포트 조회 API (page)", description = "특정 채널의 레포트 리스트를 페이지를 통해 조회합니다.")
 	public ApiResponse<ChannelResDTO.ChannelReportList> getReports(@LoginMember Member member,
 		@PathVariable("channel-id") Long channelId,
 		@RequestParam(value = "type") VideoType type,
 		@RequestParam(value = "page", defaultValue = "1") int page,
 		@RequestParam(value = "size", defaultValue = "8") int size){
 		channelService.validateChannelByIdAndMember(channelId,member);
-		Page<ReportResDTO.ReportBrief> reportBriefPage=reportService.getChannelReportListByType(channelId,type,page,size);
+		Page<ReportResDTO.VideoReportBrief> reportBriefPage=reportService.getChannelReportListByType(channelId,type,page,size);
 		return ApiResponse.onSuccess(ChannelConverter.toChannelReportList(channelId,reportBriefPage));
 
 

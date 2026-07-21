@@ -19,7 +19,6 @@ import channeling.be.domain.task.domain.Task;
 import channeling.be.domain.task.domain.TaskStatus;
 import channeling.be.domain.task.domain.repository.TaskRepository;
 import channeling.be.domain.video.domain.Video;
-import channeling.be.domain.video.domain.VideoCategory;
 import channeling.be.domain.video.domain.VideoType;
 import channeling.be.domain.video.domain.repository.VideoRepository;
 import channeling.be.global.infrastructure.kafka.KafkaMessageProducer;
@@ -35,6 +34,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Primary;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -95,7 +95,6 @@ public class ReportServiceImpl implements ReportService {
 
     @Override
     public Report checkReport(Long reportId, PageType type, Member member) {
-        // TODO 태스크 삭제하지 않는다고 가정
         Task task = taskRepository.findByReportId(reportId)
                 .orElseThrow(() -> new TaskHandler(ErrorStatus._REPORT_NOT_FOUND));
 
@@ -130,18 +129,23 @@ public class ReportServiceImpl implements ReportService {
 
     @Override
     @Transactional(readOnly = true)
-	public Page<ReportResDTO.ReportBrief> getChannelReportListByType(Long channelId, VideoType type, int page,
+	public Page<ReportResDTO.VideoReportBrief> getChannelReportListByType(Long channelId, VideoType type, int page,
 		int size) {
 		Pageable pageable= PageRequest.of(page-1,size);
-		Page<Report> reports;
-		if(VideoType.SHORTS.equals(type))
-			reports=reportRepository.findByVideoChannelIdAndVideoVideoCategoryOrderByUpdatedAtDesc(channelId,VideoCategory.SHORTS,pageable);
-		else
-			reports=reportRepository.findByVideoChannelIdAndVideoVideoCategoryNotOrderByUpdatedAtDesc(channelId,VideoCategory.SHORTS,pageable);
 
-        Channel channel = channelRepository.findById(channelId).orElseThrow(() -> new ChannelHandler(ErrorStatus._CHANNEL_NOT_FOUND));
+		if (!channelRepository.existsById(channelId)) {
+			throw new ChannelHandler(ErrorStatus._CHANNEL_NOT_FOUND);
+		}
 
-        return reports.map(report -> ReportResDTO.ReportBrief.from(report, channel));
+		Boolean isShorts = switch (type) {
+			case SHORTS -> Boolean.TRUE;
+			case LONG -> Boolean.FALSE;
+			case ALL -> null;
+		};
+		Page<ReportRepository.VideoReportSummary> summaries =
+			reportRepository.findVideoReportSummaryByChannelId(channelId, isShorts, pageable);
+
+        return summaries.map(ReportResDTO.VideoReportBrief::from);
 
     }
 
@@ -164,7 +168,7 @@ public class ReportServiceImpl implements ReportService {
         // 동일 (영상, 기간) 리포트 처리
         // - 아직 생성 중(PENDING)이면 중복 요청으로 거절
         // - 생성 완료된 리포트면 삭제 후 재생성(REPLACED)
-        reportRepository.findByVideo_IdAndStartDateAndEndDate(videoId, startDate, endDate)
+        reportRepository.findByVideoAndPeriod(videoId, startDate, endDate)
                 .ifPresent(existing -> {
                     checkPending(existing);
                     reportDeleteService.deleteExistingReport(existing, video, member, DeleteType.REPLACED);
@@ -172,7 +176,7 @@ public class ReportServiceImpl implements ReportService {
 
         // 직전(동일 기간 외 가장 최근) 리포트 ID — AI 비교분석용 previousReportId
         Long previousReportId = reportRepository
-                .findFirstByVideo_IdAndVideo_Channel_Member_IdOrderByCreatedAtDesc(videoId, member.getId())
+                .findLatestByVideoAndMember(videoId, member.getId(), Limit.of(1))
                 .map(Report::getId)
                 .orElse(null);
 

@@ -2,14 +2,10 @@ package channeling.be.domain.channel.presentation;
 
 
 import channeling.be.domain.channel.domain.Channel;
-import channeling.be.domain.video.domain.Video;
-import org.springframework.data.domain.Page;
-
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Slice;
-
 import channeling.be.domain.report.presentation.dto.ReportResDTO;
+import channeling.be.domain.video.domain.Video;
 import channeling.be.domain.video.presentaion.VideoResDTO;
+import org.springframework.data.domain.Page;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -33,7 +29,7 @@ public class ChannelConverter {
 		);
 	}
 
-	public static ChannelResDTO.ChannelReportList toChannelReportList(Long channelId, Page<ReportResDTO.ReportBrief> page){
+	public static ChannelResDTO.ChannelReportList toChannelReportList(Long channelId, Page<ReportResDTO.VideoReportBrief> page){
 		return new ChannelResDTO.ChannelReportList(
 			channelId,
 			page.getNumber()+1,
