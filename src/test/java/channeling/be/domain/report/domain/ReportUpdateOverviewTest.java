@@ -97,11 +97,12 @@ class ReportUpdateOverviewTest {
     @Test
     @DisplayName("updateAnalysis가 모든 분석 필드를 저장한다")
     void updateAnalysis_normalCase() {
-        report.updateAnalysis("이탈분석내용", "최적화내용", "{\"retention\":true}");
+        report.updateAnalysis("이탈분석내용", "최적화내용", "{\"retention\":true}", "{\"title\":\"이탈요약\"}");
 
         assertThat(report.getLeaveAnalyze()).isEqualTo("이탈분석내용");
         assertThat(report.getOptimization()).isEqualTo("최적화내용");
         assertThat(report.getRetentionGraph()).isEqualTo("{\"retention\":true}");
+        assertThat(report.getAnalysisSummary()).isEqualTo("{\"title\":\"이탈요약\"}");
     }
 
     @Test
@@ -116,7 +117,7 @@ class ReportUpdateOverviewTest {
                 "{\"title\":\"overview-seo\"}"
         );
 
-        report.updateAnalysis(null, null, null);
+        report.updateAnalysis(null, null, null, null);
 
         assertThat(report.getSeoSummary()).isEqualTo("{\"title\":\"overview-seo\"}");
     }

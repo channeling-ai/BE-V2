@@ -80,6 +80,14 @@ public class ReportResultKafkaConsumer {
 
         log.info("분석 결과 저장 완료 - taskId: {}, step: {}", task.getId(), step);
         eventPublisher.publishEvent(new RedisPublishEvent(userId, step, true, task.getReport().getId()));
+
+        // 요약 3종(overview/seo/retention)이 모두 채워지면 프론트에 별도 알림 (메시지 1회 발행)
+        var report = task.getReport();
+        if (report.getOverviewSummary() != null
+                && report.getSeoSummary() != null
+                && report.getAnalysisSummary() != null) {
+            eventPublisher.publishEvent(new RedisPublishEvent(userId, "summary", true, report.getId()));
+        }
     }
 
 
@@ -158,7 +166,10 @@ public class ReportResultKafkaConsumer {
 
         String optimizationJson = objectMapper.writeValueAsString(result.algorithmOptimization());
 
-        task.getReport().updateAnalysis(leaveAnalyzeJson, optimizationJson, retentionGraphJson);
+        String analysisSummaryJson = result.analysisSummary() != null
+                ? result.analysisSummary().toJson() : null;
+
+        task.getReport().updateAnalysis(leaveAnalyzeJson, optimizationJson, retentionGraphJson, analysisSummaryJson);
     }
 
     private CommentType mapCategory(String category) {

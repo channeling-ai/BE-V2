@@ -103,7 +103,7 @@ public class Report extends BaseEntity {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
-    private String retentionSummary;
+    private String analysisSummary;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
@@ -155,9 +155,10 @@ public class Report extends BaseEntity {
         if (seoSummary != null) this.seoSummary = seoSummary;
     }
 
-    public void updateAnalysis(String leaveAnalyze, String optimization, String retentionGraph) {
+    public void updateAnalysis(String leaveAnalyze, String optimization, String retentionGraph, String analysisSummary) {
         this.leaveAnalyze = leaveAnalyze;
         this.optimization = optimization;
         this.retentionGraph = retentionGraph;
+        if (analysisSummary != null) this.analysisSummary = analysisSummary;
     }
 }

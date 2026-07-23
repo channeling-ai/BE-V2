@@ -7,7 +7,8 @@ import java.util.List;
 public record AnalysisPayload(
         @JsonProperty("reportId") Long reportId,
         @JsonProperty("viewerRetentionAnalysis") ViewerRetentionAnalysis viewerRetentionAnalysis,
-        @JsonProperty("algorithmOptimization") AlgorithmOptimization algorithmOptimization
+        @JsonProperty("algorithmOptimization") AlgorithmOptimization algorithmOptimization,
+        @JsonProperty("analysisSummary") ReportSummary analysisSummary
 ) {
 
     public record ViewerRetentionAnalysis(
