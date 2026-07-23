@@ -32,6 +32,15 @@ public class ReportConverter {
         return new ReportResDto.SingleCommentRes(comment.getCommentType(), comment.getId(), comment.getContent());
     }
 
+    public static ReportResDto.SummaryReport toSummary(Report report) {
+        return new ReportResDto.SummaryReport(
+                report.getId(),
+                report.getOverviewSummary(),
+                report.getSeoSummary(),
+                report.getAnalysisSummary()
+        );
+    }
+
     public static ReportResDto.OverviewReport toOverview(Report report) {
         return new ReportResDto.OverviewReport(
                 report.getId(),

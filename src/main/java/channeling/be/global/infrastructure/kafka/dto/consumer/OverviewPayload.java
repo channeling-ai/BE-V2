@@ -1,5 +1,6 @@
 package channeling.be.global.infrastructure.kafka.dto.consumer;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
@@ -46,8 +47,8 @@ public record OverviewPayload(
             String category,
             String content,
             String author,
-            @JsonProperty("published_at") String publishedAt,
-            @JsonProperty("like_count")   Long likeCount
+            @JsonAlias("published_at") String publishedAt,
+            @JsonAlias("like_count")   Long likeCount
     ) {}
 
     // 영상 구간별 요약 항목

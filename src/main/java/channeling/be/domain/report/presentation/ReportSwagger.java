@@ -54,6 +54,14 @@ public interface ReportSwagger {
             @PathVariable("report-id") Long reportId,
             @Parameter(hidden = true) Member loginMember);
 
+    @Operation(summary = "리포트 요약 조회", description = "리포트의 요약 3종(overview/seo/retention)을 조회합니다.\n" +
+            "완료 전 항목은 null이며, 요약 완성 알림(SSE step=summary) 수신 후 호출을 권장합니다.")
+    @GetMapping("/{report-id}/summary")
+    ApiResponse<ReportResDto.SummaryReport> getReportSummary(
+            @Parameter(description = "요청 리포트 아이디", example = "1")
+            @PathVariable("report-id") Long reportId,
+            @Parameter(hidden = true) Member loginMember);
+
     @Operation(summary = "리포트 삭제", description = "요청한 리포트를 삭제합니다.")
     @DeleteMapping("/{report-id}")
     ApiResponse<ReportResDto.deleteReport> deleteReport(

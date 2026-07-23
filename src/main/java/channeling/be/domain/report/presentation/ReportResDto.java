@@ -111,6 +111,20 @@ public class ReportResDto {
     ) {
     }
 
+    public record SummaryReport(
+        @Schema(description = "리포트 ID (기본키)")
+        Long reportId,
+        @Schema(description = "overview 요약 JSON (미완료 시 null)")
+        @JsonRawValue
+        String overviewSummary,
+        @Schema(description = "seo 요약 JSON (미완료 시 null)")
+        @JsonRawValue
+        String seoSummary,
+        @Schema(description = "analysis(이탈) 요약 JSON (미완료 시 null)")
+        @JsonRawValue
+        String analysisSummary
+    ) {}
+
 
     public record ReportItem(
         Long reportId,

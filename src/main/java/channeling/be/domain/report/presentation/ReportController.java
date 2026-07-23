@@ -55,6 +55,15 @@ public class ReportController implements ReportSwagger {
     }
 
     @Override
+    @GetMapping("/{report-id}/summary")
+    public ApiResponse<ReportResDto.SummaryReport> getReportSummary(
+            @PathVariable("report-id") Long reportId,
+            @LoginMember Member loginMember) {
+        Report report = reportService.getReportByIdAndMember(reportId, loginMember);
+        return ApiResponse.onSuccess(ReportConverter.toSummary(report));
+    }
+
+    @Override
     @PostMapping("")
     public ApiResponse<ReportResDto.createReport> createReport(
             @Valid @RequestBody ReportReqDto.createReport request,
