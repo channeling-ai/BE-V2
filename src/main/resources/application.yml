@@ -38,3 +38,14 @@ management:
       probes:
         enabled: true
       show-details: never
+
+# 체험용 더미 리포트 (로그인 없이 URL만으로 즉석 생성)
+# 실제 값은 배포 환경에서 튜닝한다 — 서버 부담 최소화 우선.
+dummy-report:
+  cache-ttl-seconds: ${DUMMY_REPORT_CACHE_TTL_SECONDS:86400}   # 24h
+  executor:
+    core-size: ${DUMMY_REPORT_EXECUTOR_CORE_SIZE:2}
+    queue-capacity: ${DUMMY_REPORT_EXECUTOR_QUEUE_CAPACITY:2}  # 짧은 버퍼 후 429로 거절
+  llm:
+    connect-timeout-seconds: ${DUMMY_REPORT_LLM_CONNECT_TIMEOUT_SECONDS:5}
+    read-timeout-seconds: ${DUMMY_REPORT_LLM_READ_TIMEOUT_SECONDS:300}

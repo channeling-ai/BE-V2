@@ -76,6 +76,11 @@ public enum ErrorStatus implements BaseErrorCode {
     //더미 관련 에러
     _DUMMY_NOT_FOUND(HttpStatus.BAD_REQUEST, "DUMMY404", "더미데이터가 존재하지 않습니다."),
 
+    //체험용 더미 리포트 관련 에러
+    _DUMMY_REPORT_INVALID_URL(HttpStatus.BAD_REQUEST, "DUMMY_REPORT400", "유효하지 않은 유튜브 URL 입니다."),
+    _DUMMY_REPORT_BUSY(HttpStatus.TOO_MANY_REQUESTS, "DUMMY_REPORT429", "체험 리포트 생성 요청이 많습니다. 잠시 후 다시 시도해주세요."),
+    _DUMMY_REPORT_GENERATION_FAILED(HttpStatus.BAD_GATEWAY, "DUMMY_REPORT502", "체험 리포트 생성에 실패했습니다. 잠시 후 다시 시도해주세요."),
+
     //대시보드 관련 에러
     _DASHBOARD_NOT_FOUND(HttpStatus.NOT_FOUND, "DASHBOARD404", "대시보드 데이터가 아직 없습니다."),
     _SUGGESTION_NOT_FOUND(HttpStatus.NOT_FOUND, "SUGGESTION404", "존재하지 않는 제안입니다."),
