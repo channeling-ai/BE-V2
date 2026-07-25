@@ -1,0 +1,121 @@
+package channeling.be.domain.dummyreport.application;
+
+import channeling.be.domain.dummyreport.infrastructure.DummyReportCache;
+import channeling.be.domain.dummyreport.infrastructure.DummyReportLlmClient;
+import channeling.be.domain.dummyreport.presentation.dto.DummyReportResDTO;
+import channeling.be.domain.recommend.domain.RecommendReport;
+import channeling.be.domain.recommend.domain.RecommendReportStatus;
+import channeling.be.domain.recommend.domain.repository.RecommendReportRepository;
+import channeling.be.response.code.status.ErrorStatus;
+import channeling.be.response.exception.handler.DummyReportHandler;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.stereotype.Service;
+
+import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+
+/**
+ * 체험용 더미 리포트 오케스트레이션 — read-through 조회 → 전용 스레드풀에서 생성 → 캐시 저장.
+ *
+ * <p>추천 리포트 테이블은 <b>읽기 전용</b>으로만 쓴다. 익명 체험 요청이 도메인 데이터를 만들지 않게 하기 위함.
+ */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class DummyReportServiceImpl implements DummyReportService {
+
+    private final RecommendReportRepository recommendReportRepository;
+    private final DummyReportCache dummyReportCache;
+    private final DummyReportLlmClient llmClient;
+    private final ThreadPoolTaskExecutor dummyReportExecutor;
+    private final ObjectMapper objectMapper;
+
+    @Override
+    public DummyReportResDTO.Result generate(String url) {
+        String youtubeVideoId = YoutubeUrlParser.extractVideoId(url);
+        if (youtubeVideoId == null) {
+            throw new DummyReportHandler(ErrorStatus._DUMMY_REPORT_INVALID_URL);
+        }
+
+        // 1) 추천 리포트에 이미 완성본이 있으면 그대로 (LLM 0회, 최고 품질)
+        Optional<DummyReportResDTO.Result> fromRecommend = findCompletedRecommendReport(youtubeVideoId);
+        if (fromRecommend.isPresent()) {
+            return fromRecommend.get();
+        }
+
+        // 2) 더미 캐시 적중 (LLM 0회)
+        Optional<DummyReportResDTO.Result> cached = dummyReportCache.get(youtubeVideoId);
+        if (cached.isPresent()) {
+            return cached.get().withSource(DummyReportResDTO.Source.CACHE);
+        }
+
+        // 3) 전용 스레드풀에서 생성 — 큐가 차 있으면 즉시 429
+        DummyReportResDTO.Result generated = generateInIsolatedPool(youtubeVideoId);
+
+        // 실패는 여기까지 오지 않는다 → 실패 결과는 캐시되지 않는다
+        dummyReportCache.put(youtubeVideoId, generated);
+        return generated;
+    }
+
+    /**
+     * 추천 리포트 테이블의 COMPLETED 행을 응답 shape으로 변환한다.
+     * 저장된 blob이 이미 FastAPI가 만든 것과 동일한 구조라 그대로 통과시킨다.
+     */
+    private Optional<DummyReportResDTO.Result> findCompletedRecommendReport(String youtubeVideoId) {
+        return recommendReportRepository.findByYoutubeVideoId(youtubeVideoId)
+                .filter(report -> report.getStatus() == RecommendReportStatus.COMPLETED)
+                .map(report -> toResult(youtubeVideoId, report));
+    }
+
+    private DummyReportResDTO.Result toResult(String youtubeVideoId, RecommendReport report) {
+        return new DummyReportResDTO.Result(
+                youtubeVideoId,
+                DummyReportResDTO.Source.RECOMMEND,
+                readTree(report.getSummaryJson()),
+                readTree(report.getCommentJson()),
+                readTree(report.getMetricsJson()),
+                readTree(report.getOptimizationJson())
+        );
+    }
+
+    private JsonNode readTree(String json) {
+        if (json == null) return null;
+        try {
+            return objectMapper.readTree(json);
+        } catch (Exception e) {
+            log.warn("추천 리포트 blob 파싱 실패 — 해당 항목은 null로 응답한다", e);
+            return null;
+        }
+    }
+
+    /**
+     * 생성은 전용 풀에서만 수행한다. 요청 스레드는 결과를 기다리지만,
+     * 실제 LLM 대기는 격리된 스레드에서 일어나므로 동시 생성 수가 풀 크기로 제한된다.
+     */
+    private DummyReportResDTO.Result generateInIsolatedPool(String youtubeVideoId) {
+        Future<DummyReportResDTO.Result> future;
+        try {
+            future = dummyReportExecutor.submit(() -> llmClient.generate(youtubeVideoId));
+        } catch (RejectedExecutionException e) {
+            log.warn("더미 리포트 생성 거절 (풀 포화) - videoId: {}", youtubeVideoId);
+            throw new DummyReportHandler(ErrorStatus._DUMMY_REPORT_BUSY);
+        }
+
+        try {
+            return future.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            future.cancel(true);
+            throw new DummyReportHandler(ErrorStatus._DUMMY_REPORT_GENERATION_FAILED);
+        } catch (ExecutionException e) {
+            log.error("더미 리포트 생성 실패 - videoId: {}", youtubeVideoId, e.getCause());
+            throw new DummyReportHandler(ErrorStatus._DUMMY_REPORT_GENERATION_FAILED);
+        }
+    }
+}
