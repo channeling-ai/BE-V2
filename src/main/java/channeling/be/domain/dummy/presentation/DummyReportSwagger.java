@@ -1,7 +1,7 @@
-package channeling.be.domain.dummyreport.presentation;
+package channeling.be.domain.dummy.presentation;
 
-import channeling.be.domain.dummyreport.presentation.dto.DummyReportReqDTO;
-import channeling.be.domain.dummyreport.presentation.dto.DummyReportResDTO;
+import channeling.be.domain.dummy.presentation.dto.DummyReportReqDTO;
+import channeling.be.domain.dummy.presentation.dto.DummyReportResDTO;
 import channeling.be.response.exception.handler.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

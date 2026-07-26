@@ -1,6 +1,6 @@
-package channeling.be.domain.dummyreport.infrastructure;
+package channeling.be.domain.dummy.infrastructure;
 
-import channeling.be.domain.dummyreport.presentation.dto.DummyReportResDTO;
+import channeling.be.domain.dummy.presentation.dto.DummyReportResDTO;
 import channeling.be.global.infrastructure.redis.RedisUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;

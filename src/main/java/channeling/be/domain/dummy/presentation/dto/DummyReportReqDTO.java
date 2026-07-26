@@ -1,4 +1,4 @@
-package channeling.be.domain.dummyreport.presentation.dto;
+package channeling.be.domain.dummy.presentation.dto;
 
 import jakarta.validation.constraints.NotBlank;
 

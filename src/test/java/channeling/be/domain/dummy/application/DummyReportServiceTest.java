@@ -1,8 +1,8 @@
-package channeling.be.domain.dummyreport.application;
+package channeling.be.domain.dummy.application;
 
-import channeling.be.domain.dummyreport.infrastructure.DummyReportCache;
-import channeling.be.domain.dummyreport.infrastructure.DummyReportLlmClient;
-import channeling.be.domain.dummyreport.presentation.dto.DummyReportResDTO;
+import channeling.be.domain.dummy.infrastructure.DummyReportCache;
+import channeling.be.domain.dummy.infrastructure.DummyReportLlmClient;
+import channeling.be.domain.dummy.presentation.dto.DummyReportResDTO;
 import channeling.be.domain.recommend.domain.RecommendReport;
 import channeling.be.domain.recommend.domain.RecommendReportStatus;
 import channeling.be.domain.recommend.domain.repository.RecommendReportRepository;

@@ -1,4 +1,4 @@
-package channeling.be.domain.dummyreport.application;
+package channeling.be.domain.dummy.application;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;

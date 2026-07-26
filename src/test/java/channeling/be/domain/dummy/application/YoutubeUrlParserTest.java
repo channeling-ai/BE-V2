@@ -1,4 +1,4 @@
-package channeling.be.domain.dummyreport.application;
+package channeling.be.domain.dummy.application;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

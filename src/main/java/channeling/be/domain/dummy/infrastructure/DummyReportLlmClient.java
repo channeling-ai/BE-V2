@@ -1,6 +1,6 @@
-package channeling.be.domain.dummyreport.infrastructure;
+package channeling.be.domain.dummy.infrastructure;
 
-import channeling.be.domain.dummyreport.presentation.dto.DummyReportResDTO;
+import channeling.be.domain.dummy.presentation.dto.DummyReportResDTO;
 import channeling.be.global.infrastructure.llm.LlmResDto;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;

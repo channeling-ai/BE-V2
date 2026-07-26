@@ -1,6 +1,6 @@
-package channeling.be.domain.dummyreport.application;
+package channeling.be.domain.dummy.application;
 
-import channeling.be.domain.dummyreport.presentation.dto.DummyReportResDTO;
+import channeling.be.domain.dummy.presentation.dto.DummyReportResDTO;
 
 public interface DummyReportService {
 
