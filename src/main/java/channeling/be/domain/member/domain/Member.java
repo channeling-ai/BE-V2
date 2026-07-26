@@ -136,4 +136,9 @@ public class Member extends BaseEntity {
     public void updateLastLoginAt(LocalDateTime now) {
         this.lastLoginAt = now;
     }
+
+    /** 구독 결제 성공 시 등급 변경 */
+    public void changePlan(SubscriptionPlan plan) {
+        this.plan = plan;
+    }
 }
