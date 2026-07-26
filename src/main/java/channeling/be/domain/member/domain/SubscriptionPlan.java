@@ -7,11 +7,12 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum SubscriptionPlan {
 
-    FREE(3, 12),
-    BASIC(10, 30),
-    ENTERPRISE(10, 30), // TODO : 추후 수정 필요
-    ADMIN(Integer.MAX_VALUE, Integer.MAX_VALUE);
+    FREE(2, 5, 0),
+    BASIC(10, 30, 9900),        // 화면 표기: PRO
+    ENTERPRISE(50, 150, 29900),
+    ADMIN(Integer.MAX_VALUE, Integer.MAX_VALUE, 0);
 
     private final int reportLimit;
     private final int ideaLimit;
+    private final int price;   // 월 구독료(원). FREE/ADMIN 은 0
 }
