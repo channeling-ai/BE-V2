@@ -10,8 +10,9 @@ import channeling.be.response.code.status.ErrorStatus;
 import channeling.be.response.exception.handler.DummyReportHandler;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 
@@ -19,14 +20,13 @@ import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * 체험용 더미 리포트 오케스트레이션 — read-through 조회 → 전용 스레드풀에서 생성 → 캐시 저장.
- *
- * <p>추천 리포트 테이블은 <b>읽기 전용</b>으로만 쓴다. 익명 체험 요청이 도메인 데이터를 만들지 않게 하기 위함.
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class DummyReportServiceImpl implements DummyReportService {
 
@@ -35,6 +35,25 @@ public class DummyReportServiceImpl implements DummyReportService {
     private final DummyReportLlmClient llmClient;
     private final ThreadPoolTaskExecutor dummyReportExecutor;
     private final ObjectMapper objectMapper;
+
+    /** HTTP read 타임아웃(FastAPI 호출) 밖에서 막히는 경우까지 덮기 위한 대기 상한. */
+    @Value("${dummy-report.llm.read-timeout-seconds:300}")
+    private long readTimeoutSeconds;
+    @Value("${dummy-report.generation-timeout-margin-seconds:30}")
+    private long timeoutMarginSeconds;
+
+    // 전용 풀을 이름이 아니라 @Qualifier로 명시해 주입한다 (@RequiredArgsConstructor는 @Qualifier를 생성자로 옮기지 않음).
+    public DummyReportServiceImpl(RecommendReportRepository recommendReportRepository,
+                                  DummyReportCache dummyReportCache,
+                                  DummyReportLlmClient llmClient,
+                                  @Qualifier("dummyReportExecutor") ThreadPoolTaskExecutor dummyReportExecutor,
+                                  ObjectMapper objectMapper) {
+        this.recommendReportRepository = recommendReportRepository;
+        this.dummyReportCache = dummyReportCache;
+        this.llmClient = llmClient;
+        this.dummyReportExecutor = dummyReportExecutor;
+        this.objectMapper = objectMapper;
+    }
 
     @Override
     public DummyReportResDTO.Result generate(String url) {
@@ -108,7 +127,12 @@ public class DummyReportServiceImpl implements DummyReportService {
         }
 
         try {
-            return future.get();
+            return future.get(readTimeoutSeconds + timeoutMarginSeconds, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            log.error("더미 리포트 생성 타임아웃 - videoId: {}, 대기: {}s",
+                    youtubeVideoId, readTimeoutSeconds + timeoutMarginSeconds);
+            throw new DummyReportHandler(ErrorStatus._DUMMY_REPORT_GENERATION_FAILED);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             future.cancel(true);

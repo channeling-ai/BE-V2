@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -53,6 +54,8 @@ class DummyReportServiceTest {
 
         service = new DummyReportServiceImpl(
                 recommendReportRepository, dummyReportCache, llmClient, executor, new ObjectMapper());
+        ReflectionTestUtils.setField(service, "readTimeoutSeconds", 5L);
+        ReflectionTestUtils.setField(service, "timeoutMarginSeconds", 1L);
     }
 
     @AfterEach
@@ -143,6 +146,25 @@ class DummyReportServiceTest {
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
         willThrow(new DummyReportLlmClient.DummyReportGenerationException("boom"))
                 .given(llmClient).generate(VIDEO_ID);
+
+        assertThatThrownBy(() -> service.generate(URL))
+                .isInstanceOf(GeneralException.class)
+                .extracting(e -> ((GeneralException) e).getCode())
+                .isEqualTo(ErrorStatus._DUMMY_REPORT_GENERATION_FAILED);
+
+        verify(dummyReportCache, never()).put(anyString(), any());
+    }
+
+    @Test
+    void generationHang_timesOut_throwsBadGateway_andDoesNotCache() {
+        ReflectionTestUtils.setField(service, "readTimeoutSeconds", 0L);
+        ReflectionTestUtils.setField(service, "timeoutMarginSeconds", 1L);
+        given(recommendReportRepository.findByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        given(llmClient.generate(VIDEO_ID)).willAnswer(invocation -> {
+            Thread.sleep(10_000); // HTTP 타임아웃 밖에서 멈춘 상황
+            return generated();
+        });
 
         assertThatThrownBy(() -> service.generate(URL))
                 .isInstanceOf(GeneralException.class)

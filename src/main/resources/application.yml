@@ -49,3 +49,5 @@ dummy-report:
   llm:
     connect-timeout-seconds: ${DUMMY_REPORT_LLM_CONNECT_TIMEOUT_SECONDS:5}
     read-timeout-seconds: ${DUMMY_REPORT_LLM_READ_TIMEOUT_SECONDS:300}
+  # read-timeout 위에 더하는 여유분 — HTTP 밖(파싱/큐 대기 등)에서 막히는 경우의 대기 상한
+  generation-timeout-margin-seconds: ${DUMMY_REPORT_GENERATION_TIMEOUT_MARGIN_SECONDS:30}
