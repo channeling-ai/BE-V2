@@ -5,9 +5,11 @@ import channeling.be.domain.dummy.application.DummyReportService;
 import channeling.be.domain.dummy.presentation.dto.DummyReportConverter;
 import channeling.be.domain.dummy.presentation.dto.DummyReportReqDTO;
 import channeling.be.domain.dummy.presentation.dto.DummyReportSection;
+import channeling.be.global.resolver.ClientIpResolver;
 import channeling.be.response.code.status.ErrorStatus;
 import channeling.be.response.exception.handler.ApiResponse;
 import channeling.be.response.exception.handler.DummyReportHandler;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,11 +32,14 @@ public class DummyReportController implements DummyReportSwagger {
     @PostMapping("/{section}")
     public ApiResponse<?> generate(@PathVariable("section") DummyReportSection section,
                                    @RequestParam(value = "type", required = false) CommentType commentType,
-                                   @Valid @RequestBody DummyReportReqDTO.Generate request) {
+                                   @Valid @RequestBody DummyReportReqDTO.Generate request,
+                                   HttpServletRequest httpRequest) {
         if (section == DummyReportSection.COMMENTS && commentType == null) {
             throw new DummyReportHandler(ErrorStatus._DUMMY_REPORT_COMMENT_TYPE_REQUIRED);
         }
+        String clientIp = ClientIpResolver.resolve(httpRequest);
         return ApiResponse.onSuccess(
-                dummyReportConverter.toSection(dummyReportService.generate(request.url()), section, commentType));
+                dummyReportConverter.toSection(
+                        dummyReportService.generate(request.url(), clientIp), section, commentType));
     }
 }

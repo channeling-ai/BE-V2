@@ -40,10 +40,17 @@ public class DummyReportLlmClient {
     }
 
     /**
-     * @return 4개 blob이 담긴 결과
+     * 생성 결과와 그 생성에 실제로 든 비용.
+     * 비용은 일일 예산 누적에만 쓰고 응답·캐시에는 싣지 않는다 — 체험 사용자에게 보일 값이 아니다.
+     */
+    public record GenerationOutcome(DummyReportResDTO.Result result, double costUsd) {
+    }
+
+    /**
+     * @return 4개 blob이 담긴 결과 + 비용
      * @throws DummyReportGenerationException FastAPI 호출/응답 파싱 실패, 또는 isSuccess=false
      */
-    public DummyReportResDTO.Result generate(String youtubeVideoId) {
+    public GenerationOutcome generate(String youtubeVideoId) {
         String url = baseFastApiUrl + "/dummy-report";
 
         HttpHeaders headers = new HttpHeaders();
@@ -73,17 +80,32 @@ public class DummyReportLlmClient {
         }
 
         JsonNode result = response.result();
-        // cost 필드는 Step 1에서 사용하지 않는다 (Step 2 어뷰징 제한에서 소비).
-        return new DummyReportResDTO.Result(
-                youtubeVideoId,
-                DummyReportResDTO.Source.GENERATED,
-                readVideo(result.get("video"), youtubeVideoId),
-                result.get("summary"),
-                result.get("comment_analysis"),
-                result.get("metrics"),
-                result.get("algorithm_optimization"),
-                result.get("overview_summary")
+        return new GenerationOutcome(
+                new DummyReportResDTO.Result(
+                        youtubeVideoId,
+                        DummyReportResDTO.Source.GENERATED,
+                        readVideo(result.get("video"), youtubeVideoId),
+                        result.get("summary"),
+                        result.get("comment_analysis"),
+                        result.get("metrics"),
+                        result.get("algorithm_optimization"),
+                        result.get("overview_summary")
+                ),
+                readCostUsd(result.get("cost"), youtubeVideoId)
         );
+    }
+
+    /**
+     * FastAPI가 집계한 이번 생성의 비용(USD).
+     * 값이 없거나 형식이 어긋나도 리포트는 유효하므로 실패시키지 않고 0으로 둔다 —
+     * 다만 예산이 그만큼 늦게 차므로 로그를 남긴다.
+     */
+    private double readCostUsd(JsonNode cost, String youtubeVideoId) {
+        if (cost == null || cost.isNull() || !cost.hasNonNull("usd")) {
+            log.warn("FastAPI 더미 리포트 응답에 cost.usd가 없습니다 — 예산에 0으로 반영 - videoId: {}", youtubeVideoId);
+            return 0.0;
+        }
+        return cost.get("usd").asDouble(0.0);
     }
 
     /**

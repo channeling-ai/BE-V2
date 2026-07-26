@@ -33,9 +33,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -47,10 +49,13 @@ class DummyReportServiceTest {
     private static final String URL = "https://youtu.be/dQw4w9WgXcQ";
     private static final String VIDEO_ID = "dQw4w9WgXcQ";
     private static final String TOKEN = "lock-token";
+    private static final String IP = "203.0.113.7";
 
     @Mock RecommendReportRepository recommendReportRepository;
     @Mock DummyReportCache dummyReportCache;
     @Mock DummyReportLock dummyReportLock;
+    @Mock DummyReportRateLimiter rateLimiter;
+    @Mock DummyReportBudget budget;
     @Mock DummyReportLlmClient llmClient;
 
     ThreadPoolTaskExecutor executor;
@@ -66,7 +71,11 @@ class DummyReportServiceTest {
         executor.initialize();
 
         service = new DummyReportServiceImpl(
-                recommendReportRepository, dummyReportCache, dummyReportLock, llmClient, executor, new ObjectMapper());
+                recommendReportRepository, dummyReportCache, dummyReportLock,
+                rateLimiter, budget, llmClient, executor, new ObjectMapper());
+        // 기본은 "제한에 걸리지 않은 상태" — 게이트 자체를 검증하는 테스트에서만 따로 덮어쓴다
+        lenient().when(rateLimiter.tryConsume(anyString())).thenReturn(true);
+        lenient().when(budget.isExhausted()).thenReturn(false);
         ReflectionTestUtils.setField(service, "readTimeoutSeconds", 5L);
         ReflectionTestUtils.setField(service, "timeoutMarginSeconds", 1L);
     }
@@ -86,6 +95,10 @@ class DummyReportServiceTest {
         return report;
     }
 
+    private DummyReportLlmClient.GenerationOutcome outcome(DummyReportResDTO.Result result) {
+        return new DummyReportLlmClient.GenerationOutcome(result, 0.01);
+    }
+
     private DummyReportResDTO.Result generated() {
         return new DummyReportResDTO.Result(
                 VIDEO_ID, DummyReportResDTO.Source.GENERATED, null, null, null, null, null, null);
@@ -93,7 +106,7 @@ class DummyReportServiceTest {
 
     @Test
     void invalidUrl_throwsBadRequest_withoutTouchingCacheOrLlm() {
-        assertThatThrownBy(() -> service.generate("https://vimeo.com/123"))
+        assertThatThrownBy(() -> service.generate("https://vimeo.com/123", IP))
                 .isInstanceOf(GeneralException.class)
                 .extracting(e -> ((GeneralException) e).getCode())
                 .isEqualTo(ErrorStatus._DUMMY_REPORT_INVALID_URL);
@@ -107,7 +120,7 @@ class DummyReportServiceTest {
         given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID))
                 .willReturn(Optional.of(completedReport()));
 
-        DummyReportResDTO.Result result = service.generate(URL);
+        DummyReportResDTO.Result result = service.generate(URL, IP);
 
         assertThat(result.source()).isEqualTo(DummyReportResDTO.Source.RECOMMEND);
         assertThat(result.metrics().get("view").asInt()).isEqualTo(5);
@@ -125,9 +138,9 @@ class DummyReportServiceTest {
         given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.of(pending));
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
-        given(llmClient.generate(VIDEO_ID)).willReturn(generated());
+        given(llmClient.generate(VIDEO_ID)).willReturn(outcome(generated()));
 
-        DummyReportResDTO.Result result = service.generate(URL);
+        DummyReportResDTO.Result result = service.generate(URL, IP);
 
         assertThat(result.source()).isEqualTo(DummyReportResDTO.Source.GENERATED);
     }
@@ -137,7 +150,7 @@ class DummyReportServiceTest {
         given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.of(generated()));
 
-        DummyReportResDTO.Result result = service.generate(URL);
+        DummyReportResDTO.Result result = service.generate(URL, IP);
 
         assertThat(result.source()).isEqualTo(DummyReportResDTO.Source.CACHE);
         verify(llmClient, never()).generate(anyString());
@@ -148,9 +161,9 @@ class DummyReportServiceTest {
         given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
-        given(llmClient.generate(VIDEO_ID)).willReturn(generated());
+        given(llmClient.generate(VIDEO_ID)).willReturn(outcome(generated()));
 
-        DummyReportResDTO.Result result = service.generate(URL);
+        DummyReportResDTO.Result result = service.generate(URL, IP);
 
         assertThat(result.source()).isEqualTo(DummyReportResDTO.Source.GENERATED);
         verify(dummyReportCache).put(VIDEO_ID, result);
@@ -164,7 +177,7 @@ class DummyReportServiceTest {
         willThrow(new DummyReportLlmClient.DummyReportGenerationException("boom"))
                 .given(llmClient).generate(VIDEO_ID);
 
-        assertThatThrownBy(() -> service.generate(URL))
+        assertThatThrownBy(() -> service.generate(URL, IP))
                 .isInstanceOf(GeneralException.class)
                 .extracting(e -> ((GeneralException) e).getCode())
                 .isEqualTo(ErrorStatus._DUMMY_REPORT_GENERATION_FAILED);
@@ -184,7 +197,7 @@ class DummyReportServiceTest {
             return generated();
         });
 
-        assertThatThrownBy(() -> service.generate(URL))
+        assertThatThrownBy(() -> service.generate(URL, IP))
                 .isInstanceOf(GeneralException.class)
                 .extracting(e -> ((GeneralException) e).getCode())
                 .isEqualTo(ErrorStatus._DUMMY_REPORT_GENERATION_FAILED);
@@ -197,7 +210,7 @@ class DummyReportServiceTest {
         given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.of(generated()));
 
-        service.generate(URL);
+        service.generate(URL, IP);
 
         verify(dummyReportLock, never()).acquire(anyString());
     }
@@ -208,7 +221,7 @@ class DummyReportServiceTest {
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.generate(URL))
+        assertThatThrownBy(() -> service.generate(URL, IP))
                 .isInstanceOf(GeneralException.class)
                 .extracting(e -> ((GeneralException) e).getCode())
                 .isEqualTo(ErrorStatus._DUMMY_REPORT_ALREADY_GENERATING);
@@ -223,9 +236,9 @@ class DummyReportServiceTest {
         given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
-        given(llmClient.generate(VIDEO_ID)).willReturn(generated());
+        given(llmClient.generate(VIDEO_ID)).willReturn(outcome(generated()));
 
-        service.generate(URL);
+        service.generate(URL, IP);
 
         // 순서가 반대면 해제와 캐시 반영 사이에 들어온 요청이 다시 생성한다
         InOrder inOrder = inOrder(dummyReportCache, dummyReportLock);
@@ -241,7 +254,7 @@ class DummyReportServiceTest {
         willThrow(new DummyReportLlmClient.DummyReportGenerationException("boom"))
                 .given(llmClient).generate(VIDEO_ID);
 
-        assertThatThrownBy(() -> service.generate(URL)).isInstanceOf(GeneralException.class);
+        assertThatThrownBy(() -> service.generate(URL, IP)).isInstanceOf(GeneralException.class);
 
         // 해제되지 않으면 TTL 동안 그 영상은 재시도조차 못 한다
         verify(dummyReportLock).release(VIDEO_ID, TOKEN);
@@ -255,7 +268,7 @@ class DummyReportServiceTest {
         AtomicBoolean taken = new AtomicBoolean(false);
         given(dummyReportLock.acquire(VIDEO_ID))
                 .willAnswer(invocation -> taken.compareAndSet(false, true) ? Optional.of(TOKEN) : Optional.empty());
-        given(llmClient.generate(VIDEO_ID)).willReturn(generated());
+        given(llmClient.generate(VIDEO_ID)).willReturn(outcome(generated()));
 
         ExecutorService callers = Executors.newFixedThreadPool(2);
         try {
@@ -263,7 +276,7 @@ class DummyReportServiceTest {
             Callable<Object> call = () -> {
                 start.await();
                 try {
-                    return service.generate(URL);
+                    return service.generate(URL, IP);
                 } catch (GeneralException e) {
                     return e.getCode();
                 }
@@ -283,13 +296,113 @@ class DummyReportServiceTest {
     }
 
     @Test
+    void rateLimitExceeded_throwsRateLimited_beforeAnyLookup() {
+        given(rateLimiter.tryConsume(IP)).willReturn(false);
+
+        assertThatThrownBy(() -> service.generate(URL, IP))
+                .isInstanceOf(GeneralException.class)
+                .extracting(e -> ((GeneralException) e).getCode())
+                .isEqualTo(ErrorStatus._DUMMY_REPORT_RATE_LIMITED);
+
+        // 제한에 걸린 요청은 Redis/DB 조회조차 하지 않는다
+        verify(recommendReportRepository, never()).findWithVideoByYoutubeVideoId(anyString());
+        verify(dummyReportCache, never()).get(anyString());
+        verify(llmClient, never()).generate(anyString());
+    }
+
+    @Test
+    void invalidUrl_isRejectedBeforeConsumingRateLimit() {
+        assertThatThrownBy(() -> service.generate("https://vimeo.com/123", IP))
+                .isInstanceOf(GeneralException.class);
+
+        // 파싱조차 안 되는 요청으로 정상 사용자의 한도를 깎지 않는다
+        verify(rateLimiter, never()).tryConsume(anyString());
+    }
+
+    @Test
+    void everyRequestConsumesRateLimit_evenOnCacheHit() {
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.of(generated()));
+
+        service.generate(URL, IP);
+
+        verify(rateLimiter).tryConsume(IP);
+    }
+
+    @Test
+    void budgetExhausted_throwsServiceUnavailable_withoutGenerating() {
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        given(budget.isExhausted()).willReturn(true);
+
+        assertThatThrownBy(() -> service.generate(URL, IP))
+                .isInstanceOf(GeneralException.class)
+                .extracting(e -> ((GeneralException) e).getCode())
+                .isEqualTo(ErrorStatus._DUMMY_REPORT_BUDGET_EXHAUSTED);
+
+        verify(llmClient, never()).generate(anyString());
+        // 예산 게이트에서 막혔으면 락도 잡지 않는다 — 잡았다가 풀면 그 사이 요청이 헛돈다
+        verify(dummyReportLock, never()).acquire(anyString());
+    }
+
+    @Test
+    void budgetExhausted_stillServesCacheHit() {
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.of(generated()));
+        lenient().when(budget.isExhausted()).thenReturn(true);
+
+        DummyReportResDTO.Result result = service.generate(URL, IP);
+
+        // 비용이 0인 경로까지 막으면 소진된 날 데모가 통째로 죽는다
+        assertThat(result.source()).isEqualTo(DummyReportResDTO.Source.CACHE);
+    }
+
+    @Test
+    void budgetExhausted_stillServesRecommendHit() {
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID))
+                .willReturn(Optional.of(completedReport()));
+        lenient().when(budget.isExhausted()).thenReturn(true);
+
+        DummyReportResDTO.Result result = service.generate(URL, IP);
+
+        assertThat(result.source()).isEqualTo(DummyReportResDTO.Source.RECOMMEND);
+    }
+
+    @Test
+    void successfulGeneration_accumulatesActualCost() {
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
+        given(llmClient.generate(VIDEO_ID))
+                .willReturn(new DummyReportLlmClient.GenerationOutcome(generated(), 0.042));
+
+        service.generate(URL, IP);
+
+        verify(budget).add(0.042);
+    }
+
+    @Test
+    void failedGeneration_doesNotAccumulateCost() {
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
+        willThrow(new DummyReportLlmClient.DummyReportGenerationException("boom"))
+                .given(llmClient).generate(VIDEO_ID);
+
+        assertThatThrownBy(() -> service.generate(URL, IP)).isInstanceOf(GeneralException.class);
+
+        // 나가지 않은 비용을 예산에서 깎지 않는다
+        verify(budget, never()).add(anyDouble());
+    }
+
+    @Test
     void poolSaturated_throwsTooManyRequests() {
         executor.shutdown(); // 이후 submit은 즉시 거절 — 풀 포화와 동일한 경로
         given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
 
-        assertThatThrownBy(() -> service.generate(URL))
+        assertThatThrownBy(() -> service.generate(URL, IP))
                 .isInstanceOf(GeneralException.class)
                 .extracting(e -> ((GeneralException) e).getCode())
                 .isEqualTo(ErrorStatus._DUMMY_REPORT_BUSY);

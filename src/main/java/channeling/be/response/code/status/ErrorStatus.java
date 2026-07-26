@@ -81,7 +81,9 @@ public enum ErrorStatus implements BaseErrorCode {
     _DUMMY_REPORT_COMMENT_TYPE_REQUIRED(HttpStatus.BAD_REQUEST, "DUMMY_REPORT401", "댓글 섹션 조회에는 type 파라미터가 필요합니다."),
     _DUMMY_REPORT_BUSY(HttpStatus.TOO_MANY_REQUESTS, "DUMMY_REPORT429", "지금 리포트 생성 요청이 몰려 있습니다. 잠시 후 다시 시도해주세요."),
     _DUMMY_REPORT_ALREADY_GENERATING(HttpStatus.TOO_MANY_REQUESTS, "DUMMY_REPORT430", "해당 영상의 리포트를 생성하는 중입니다. 잠시 후 다시 시도해주세요."),
+    _DUMMY_REPORT_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "DUMMY_REPORT431", "체험 요청 횟수를 초과했습니다. 잠시 후 다시 시도해주세요."),
     _DUMMY_REPORT_GENERATION_FAILED(HttpStatus.BAD_GATEWAY, "DUMMY_REPORT502", "리포트 생성 서버에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요."),
+    _DUMMY_REPORT_BUDGET_EXHAUSTED(HttpStatus.SERVICE_UNAVAILABLE, "DUMMY_REPORT503", "오늘의 체험 리포트 생성이 마감되었습니다. 내일 다시 시도해주세요."),
 
     //대시보드 관련 에러
     _DASHBOARD_NOT_FOUND(HttpStatus.NOT_FOUND, "DASHBOARD404", "대시보드 데이터가 아직 없습니다."),

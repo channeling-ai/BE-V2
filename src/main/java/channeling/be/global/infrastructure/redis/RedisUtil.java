@@ -139,6 +139,25 @@ public class RedisUtil {
         return Long.valueOf(1L).equals(deleted);
     }
 
+    /**
+     * key를 delta만큼 증가시키고, **이번에 처음 만들어졌을 때만** TTL을 건다 (Lua로 원자 실행).
+     * INCRBY와 EXPIRE를 나눠 호출하면 그 사이에 죽었을 때 TTL 없는 카운터가 영구히 남는다.
+     * 창(hour/day) 단위 rate limit·누적 카운터에 쓴다.
+     *
+     * @return 증가 후 값
+     */
+    public long incrementWithTtl(String key, long delta, long ttlSeconds) {
+        Long value = stringRedisTemplate.execute(
+                INCREMENT_WITH_TTL, List.of(key), String.valueOf(delta), String.valueOf(ttlSeconds));
+        return value == null ? 0L : value;
+    }
+
+    private static final RedisScript<Long> INCREMENT_WITH_TTL = RedisScript.of(
+            "local v = redis.call('incrby', KEYS[1], ARGV[1]) " +
+                    "if redis.call('ttl', KEYS[1]) < 0 then redis.call('expire', KEYS[1], ARGV[2]) end " +
+                    "return v",
+            Long.class);
+
     private static final RedisScript<Long> DELETE_IF_VALUE_MATCHES = RedisScript.of(
             "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
             Long.class);

@@ -34,6 +34,8 @@ public class DummyReportServiceImpl implements DummyReportService {
     private final RecommendReportRepository recommendReportRepository;
     private final DummyReportCache dummyReportCache;
     private final DummyReportLock dummyReportLock;
+    private final DummyReportRateLimiter rateLimiter;
+    private final DummyReportBudget budget;
     private final DummyReportLlmClient llmClient;
     private final ThreadPoolTaskExecutor dummyReportExecutor;
     private final ObjectMapper objectMapper;
@@ -48,22 +50,31 @@ public class DummyReportServiceImpl implements DummyReportService {
     public DummyReportServiceImpl(RecommendReportRepository recommendReportRepository,
                                   DummyReportCache dummyReportCache,
                                   DummyReportLock dummyReportLock,
+                                  DummyReportRateLimiter rateLimiter,
+                                  DummyReportBudget budget,
                                   DummyReportLlmClient llmClient,
                                   @Qualifier("dummyReportExecutor") ThreadPoolTaskExecutor dummyReportExecutor,
                                   ObjectMapper objectMapper) {
         this.recommendReportRepository = recommendReportRepository;
         this.dummyReportCache = dummyReportCache;
         this.dummyReportLock = dummyReportLock;
+        this.rateLimiter = rateLimiter;
+        this.budget = budget;
         this.llmClient = llmClient;
         this.dummyReportExecutor = dummyReportExecutor;
         this.objectMapper = objectMapper;
     }
 
     @Override
-    public DummyReportResDTO.Result generate(String url) {
+    public DummyReportResDTO.Result generate(String url, String clientIp) {
         String youtubeVideoId = YoutubeUrlParser.extractVideoId(url);
         if (youtubeVideoId == null) {
             throw new DummyReportHandler(ErrorStatus._DUMMY_REPORT_INVALID_URL);
+        }
+
+        // 0) IP 제한 — 히트든 생성이든 모든 요청을 센다 (읽기 폭주까지 막는다)
+        if (!rateLimiter.tryConsume(clientIp)) {
+            throw new DummyReportHandler(ErrorStatus._DUMMY_REPORT_RATE_LIMITED);
         }
 
         // 1) 추천 리포트에 이미 완성본이 있으면 그대로 (LLM 0회, 최고 품질)
@@ -78,7 +89,13 @@ public class DummyReportServiceImpl implements DummyReportService {
             return cached.get().withSource(DummyReportResDTO.Source.CACHE);
         }
 
-        // 3) 생성 배타 락 — 같은 영상을 동시에 여러 번 생성하지 않는다.
+        // 3) 일일 예산 게이트 — 비용이 드는 경로 직전에서만 막는다.
+        //    앞의 히트 경로는 비용이 0이므로 예산이 소진된 날에도 계속 응답한다.
+        if (budget.isExhausted()) {
+            throw new DummyReportHandler(ErrorStatus._DUMMY_REPORT_BUDGET_EXHAUSTED);
+        }
+
+        // 4) 생성 배타 락 — 같은 영상을 동시에 여러 번 생성하지 않는다.
         //    캐시 조회 이후에만 잡으므로 히트 경로에는 Redis 왕복이 늘지 않는다.
         String lockToken = dummyReportLock.acquire(youtubeVideoId)
                 .orElseThrow(() -> {
@@ -86,13 +103,16 @@ public class DummyReportServiceImpl implements DummyReportService {
                     return new DummyReportHandler(ErrorStatus._DUMMY_REPORT_ALREADY_GENERATING);
                 });
         try {
-            // 4) 전용 스레드풀에서 생성 — 큐가 차 있으면 즉시 429
-            DummyReportResDTO.Result generated = generateInIsolatedPool(youtubeVideoId);
+            // 5) 전용 스레드풀에서 생성 — 큐가 차 있으면 즉시 429
+            DummyReportLlmClient.GenerationOutcome outcome = generateInIsolatedPool(youtubeVideoId);
+
+            // 성공한 생성의 실제 비용만 누적한다 (실패는 여기까지 오지 않는다)
+            budget.add(outcome.costUsd());
 
             // 실패는 여기까지 오지 않는다 → 실패 결과는 캐시되지 않는다
             // 캐시를 채운 뒤에 락이 풀려야 한다 (finally). 순서가 반대면 그 틈에 들어온 요청이 다시 생성한다.
-            dummyReportCache.put(youtubeVideoId, generated);
-            return generated;
+            dummyReportCache.put(youtubeVideoId, outcome.result());
+            return outcome.result();
         } finally {
             dummyReportLock.release(youtubeVideoId, lockToken);
         }
@@ -155,8 +175,8 @@ public class DummyReportServiceImpl implements DummyReportService {
      * 생성은 전용 풀에서만 수행한다. 요청 스레드는 결과를 기다리지만,
      * 실제 LLM 대기는 격리된 스레드에서 일어나므로 동시 생성 수가 풀 크기로 제한된다.
      */
-    private DummyReportResDTO.Result generateInIsolatedPool(String youtubeVideoId) {
-        Future<DummyReportResDTO.Result> future;
+    private DummyReportLlmClient.GenerationOutcome generateInIsolatedPool(String youtubeVideoId) {
+        Future<DummyReportLlmClient.GenerationOutcome> future;
         try {
             future = dummyReportExecutor.submit(() -> llmClient.generate(youtubeVideoId));
         } catch (RejectedExecutionException e) {
