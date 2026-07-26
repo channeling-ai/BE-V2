@@ -24,8 +24,8 @@ public interface DummyReportSwagger {
                     - COMMENTS  → ReportResDto.getCommentsByType (type 파라미터 필수)
 
                     체험용 리포트는 대응하는 PK가 없어 reportId, commentId는 null이며,
-                    생성하지 않는 항목(overviewSummary, retentionGraph, viewerRetentionAnalysis)도 null입니다.
-                    이미 추천 리포트가 있는 영상(source=RECOMMEND)은 풀 스냅샷에서 메타를 채우므로 videoType이 null입니다.
+                    생성하지 않는 항목(retentionGraph, viewerRetentionAnalysis)도 null입니다.
+                    개요 요약(overviewSummary)은 OVERVIEW 응답에 포합되어있습니다.
 
                     섹션과 type 값은 대문자로 전달해야 합니다 (예: /dummy-reports/OVERVIEW).
                     콜드 영상에서 여러 섹션을 동시에 호출하면 캐시가 채워지기 전이라 생성이 중복될 수 있으니, 첫 섹션 응답 이후 나머지를 호출하세요.
@@ -35,7 +35,7 @@ public interface DummyReportSwagger {
                     """
     )
     ApiResponse<?> generate(
-            @Parameter(description = "조회할 섹션 (OVERVIEW, ANALYSIS, COMMENTS)") DummyReportSection section,
+            @Parameter(description = "조회할 섹션 (VIDEO, OVERVIEW, ANALYSIS, COMMENTS)") DummyReportSection section,
             @Parameter(description = "COMMENTS 섹션에서만 사용하는 댓글 타입") CommentType commentType,
             DummyReportReqDTO.Generate request
     );

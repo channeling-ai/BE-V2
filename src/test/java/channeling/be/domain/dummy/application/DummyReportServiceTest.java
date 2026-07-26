@@ -91,7 +91,7 @@ class DummyReportServiceTest {
 
     @Test
     void completedRecommendReport_isReusedWithoutLlmCall() {
-        given(recommendReportRepository.findByYoutubeVideoId(VIDEO_ID))
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID))
                 .willReturn(Optional.of(completedReport()));
 
         DummyReportResDTO.Result result = service.generate(URL);
@@ -109,7 +109,7 @@ class DummyReportServiceTest {
                 .youtubeVideoId(VIDEO_ID)
                 .status(RecommendReportStatus.PENDING)
                 .build();
-        given(recommendReportRepository.findByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.of(pending));
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.of(pending));
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
         given(llmClient.generate(VIDEO_ID)).willReturn(generated());
 
@@ -120,7 +120,7 @@ class DummyReportServiceTest {
 
     @Test
     void cacheHit_returnsCachedResultWithoutLlmCall() {
-        given(recommendReportRepository.findByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.of(generated()));
 
         DummyReportResDTO.Result result = service.generate(URL);
@@ -131,7 +131,7 @@ class DummyReportServiceTest {
 
     @Test
     void miss_generatesAndCachesResult() {
-        given(recommendReportRepository.findByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
         given(llmClient.generate(VIDEO_ID)).willReturn(generated());
 
@@ -143,7 +143,7 @@ class DummyReportServiceTest {
 
     @Test
     void generationFailure_throwsBadGateway_andDoesNotCache() {
-        given(recommendReportRepository.findByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
         willThrow(new DummyReportLlmClient.DummyReportGenerationException("boom"))
                 .given(llmClient).generate(VIDEO_ID);
@@ -160,7 +160,7 @@ class DummyReportServiceTest {
     void generationHang_timesOut_throwsBadGateway_andDoesNotCache() {
         ReflectionTestUtils.setField(service, "readTimeoutSeconds", 0L);
         ReflectionTestUtils.setField(service, "timeoutMarginSeconds", 1L);
-        given(recommendReportRepository.findByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
         given(llmClient.generate(VIDEO_ID)).willAnswer(invocation -> {
             Thread.sleep(10_000); // HTTP 타임아웃 밖에서 멈춘 상황
@@ -178,7 +178,7 @@ class DummyReportServiceTest {
     @Test
     void poolSaturated_throwsTooManyRequests() {
         executor.shutdown(); // 이후 submit은 즉시 거절 — 풀 포화와 동일한 경로
-        given(recommendReportRepository.findByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.generate(URL))

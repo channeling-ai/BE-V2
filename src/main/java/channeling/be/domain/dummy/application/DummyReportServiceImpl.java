@@ -88,7 +88,7 @@ public class DummyReportServiceImpl implements DummyReportService {
      * 저장된 blob이 이미 FastAPI가 만든 것과 동일한 구조라 그대로 통과시킨다.
      */
     private Optional<DummyReportResDTO.Result> findCompletedRecommendReport(String youtubeVideoId) {
-        return recommendReportRepository.findByYoutubeVideoId(youtubeVideoId)
+        return recommendReportRepository.findWithVideoByYoutubeVideoId(youtubeVideoId)
                 .filter(report -> report.getStatus() == RecommendReportStatus.COMPLETED)
                 .map(report -> toResult(youtubeVideoId, report));
     }

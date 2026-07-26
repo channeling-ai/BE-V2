@@ -2,8 +2,6 @@ package channeling.be.domain.dummy.presentation.dto;
 
 import channeling.be.domain.comment.domain.CommentType;
 import channeling.be.domain.report.presentation.ReportBlobConverter;
-import channeling.be.response.code.status.ErrorStatus;
-import channeling.be.response.exception.handler.DummyReportHandler;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -31,12 +29,7 @@ public class DummyReportConverter {
                     text(result.overviewSummary())
             );
             case ANALYSIS -> blobConverter.toAnalysis(null, text(result.algorithmOptimization()));
-            case COMMENTS -> {
-                if (commentType == null) {
-                    throw new DummyReportHandler(ErrorStatus._DUMMY_REPORT_COMMENT_TYPE_REQUIRED);
-                }
-                yield blobConverter.toCommentsByType(text(result.commentAnalysis()), commentType);
-            }
+            case COMMENTS -> blobConverter.toCommentsByType(text(result.commentAnalysis()), commentType);
         };
     }
 
