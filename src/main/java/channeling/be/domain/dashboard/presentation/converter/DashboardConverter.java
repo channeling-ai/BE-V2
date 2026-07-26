@@ -120,15 +120,16 @@ public class DashboardConverter {
 
     /**
      * suggestion 목록을 응답으로 변환한다.
-     * summaryMessage는 아직 저장/전달 경로가 없어 임시로 null이다.
+     * summaryMessage는 "현재 채널 상황 정리" 종합 문단 — FastAPI가 카드 생성 직후 별도로 만들어
+     * {@link ChannelDashboard#getSituationSummary()}에 저장한 값(SITUATION_SUMMARY_SPEC.md).
+     * 생성 실패했으면 null 그대로 노출.
      */
-    // TODO: summaryMessage는 FastAPI가 채널 요약 문구를 전달/저장하도록 되면 실제 값으로 연동.
-    public static SuggestionList toSuggestionList(List<ChannelSuggestion> suggestions) {
+    public static SuggestionList toSuggestionList(ChannelDashboard dashboard, List<ChannelSuggestion> suggestions) {
         List<SuggestionCard> cards = suggestions.stream()
                 .map(DashboardConverter::toSuggestionCard)
                 .toList();
 
-        return new SuggestionList(null, cards);
+        return new SuggestionList(dashboard.getSituationSummary(), cards);
     }
 
     private static SuggestionCard toSuggestionCard(ChannelSuggestion suggestion) {

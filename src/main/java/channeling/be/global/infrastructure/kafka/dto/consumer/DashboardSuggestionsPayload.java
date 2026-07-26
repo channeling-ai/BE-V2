@@ -12,7 +12,8 @@ import java.util.List;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record DashboardSuggestionsPayload(
-        List<SuggestionItem> suggestions
+        List<SuggestionItem> suggestions,
+        String summaryMessage // "현재 채널 상황 정리" 종합 문단. 생성 실패 시 null (SITUATION_SUMMARY_SPEC.md)
 ) {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record SuggestionItem(
