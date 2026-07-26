@@ -101,7 +101,8 @@ public class DummyReportServiceImpl implements DummyReportService {
                 readTree(report.getSummaryJson()),
                 readTree(report.getCommentJson()),
                 readTree(report.getMetricsJson()),
-                readTree(report.getOptimizationJson())
+                readTree(report.getOptimizationJson()),
+                readTree(report.getOverviewSummaryJson())
         );
     }
 

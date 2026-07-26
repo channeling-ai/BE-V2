@@ -13,7 +13,8 @@ import java.util.List;
  * FastAPI가 만든 4개 blob(summary/comment_analysis/metrics/algorithm_optimization)을
  * 일반 리포트와 동일한 응답 shape(OverviewReport/AnalysisReport/getCommentsByType)으로 변환한다.
  * 추천 리포트(jsonb 컬럼)와 체험용 더미 리포트(FastAPI 응답/Redis 캐시)가 공유한다.
- * blob에 없는 항목(overview_summary, retention 등)은 null로 내려간다.
+ * 개요 요약은 별도 조회 API가 있는 일반 리포트와 달리 개요 응답에 함께 실어 보낸다.
+ * blob에 없는 항목(retention, seo·analysis 요약 등)은 null로 내려간다.
  */
 @Component
 @RequiredArgsConstructor
@@ -24,7 +25,8 @@ public class ReportBlobConverter {
     public ReportResDto.OverviewReport toOverview(Long reportId,
                                                   String summaryJson,
                                                   String commentJson,
-                                                  String metricsJson) {
+                                                  String metricsJson,
+                                                  String overviewSummaryJson) {
         OverviewPayload.MetricsPayload m = readMetrics(metricsJson);
         OverviewPayload.CommentAnalysisPayload ca = readCommentAnalysis(commentJson);
 
@@ -40,7 +42,7 @@ public class ReportBlobConverter {
                 ca.neutralCount(), ca.adviceCount(), ca.positiveCount(), ca.negativeCount(),
                 ca.positivePct(), ca.negativePct(), ca.neutralPct(), ca.advicePct(),
                 writeCommentSummary(ca.representativeComments()),
-                null // overview_summary: blob에 없음
+                overviewSummaryJson
         );
     }
 

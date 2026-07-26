@@ -68,13 +68,14 @@ class DummyReportServiceTest {
                 .youtubeVideoId(VIDEO_ID)
                 .status(RecommendReportStatus.PENDING)
                 .build();
-        report.complete("[{\"title\":\"A\"}]", "{\"total_comment_count\":10}", "{\"view\":5}", "{\"categoryList\":[]}");
+        report.complete("[{\"title\":\"A\"}]", "{\"total_comment_count\":10}", "{\"view\":5}",
+                "{\"categoryList\":[]}", "{\"title\":\"요약\"}");
         return report;
     }
 
     private DummyReportResDTO.Result generated() {
         return new DummyReportResDTO.Result(
-                VIDEO_ID, DummyReportResDTO.Source.GENERATED, null, null, null, null, null);
+                VIDEO_ID, DummyReportResDTO.Source.GENERATED, null, null, null, null, null, null);
     }
 
     @Test

@@ -45,7 +45,8 @@ public class RecommendReportResultKafkaConsumer {
                     toJson(result.get("summary")),
                     toJson(result.get("comment_analysis")),
                     toJson(result.get("metrics")),
-                    toJson(result.get("algorithm_optimization"))
+                    toJson(result.get("algorithm_optimization")),
+                    toJson(result.get("overview_summary"))
             );
             log.info("추천 리포트 저장 완료 - recommendReportId: {}", report.getId());
         } else {

@@ -81,7 +81,8 @@ public class DummyReportLlmClient {
                 result.get("summary"),
                 result.get("comment_analysis"),
                 result.get("metrics"),
-                result.get("algorithm_optimization")
+                result.get("algorithm_optimization"),
+                result.get("overview_summary")
         );
     }
 

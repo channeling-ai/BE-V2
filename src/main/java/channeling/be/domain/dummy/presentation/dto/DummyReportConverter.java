@@ -27,7 +27,8 @@ public class DummyReportConverter {
                     null,
                     text(result.summary()),
                     text(result.commentAnalysis()),
-                    text(result.metrics())
+                    text(result.metrics()),
+                    text(result.overviewSummary())
             );
             case ANALYSIS -> blobConverter.toAnalysis(null, text(result.algorithmOptimization()));
             case COMMENTS -> {

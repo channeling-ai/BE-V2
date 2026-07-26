@@ -22,7 +22,8 @@ public class RecommendReportConverter {
                 report.getId(),
                 report.getSummaryJson(),
                 report.getCommentJson(),
-                report.getMetricsJson()
+                report.getMetricsJson(),
+                report.getOverviewSummaryJson()
         );
     }
 

@@ -44,13 +44,21 @@ public class RecommendReport extends BaseEntity {
     @Column(columnDefinition = "jsonb")
     private String optimizationJson;
 
+    // 개요 화면에 함께 내려가는 요약 {title, content, tag}.
+    // 이 컬럼 추가 이전에 생성된 행은 null이며, stale 재생성 시점에 채워진다.
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String overviewSummaryJson;
+
     private LocalDateTime generatedAt;
 
-    public void complete(String summaryJson, String commentJson, String metricsJson, String optimizationJson) {
+    public void complete(String summaryJson, String commentJson, String metricsJson, String optimizationJson,
+                         String overviewSummaryJson) {
         this.summaryJson = summaryJson;
         this.commentJson = commentJson;
         this.metricsJson = metricsJson;
         this.optimizationJson = optimizationJson;
+        this.overviewSummaryJson = overviewSummaryJson;
         this.status = RecommendReportStatus.COMPLETED;
         this.generatedAt = LocalDateTime.now();
     }

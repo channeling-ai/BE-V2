@@ -56,7 +56,7 @@ public class DummyReportResDTO {
     }
 
     /**
-     * 추천 리포트와 동일한 4개 blob 구조 + 영상 메타.
+     * 추천 리포트와 동일한 blob 구조(4개 본문 + 개요 요약) + 영상 메타.
      * 두 출처(추천 테이블 jsonb / FastAPI 응답)가 같은 shape이므로 blob은 파싱 없이 JsonNode로 그대로 통과시킨다.
      */
     public record Result(
@@ -68,10 +68,13 @@ public class DummyReportResDTO {
             JsonNode commentAnalysis,
             JsonNode metrics,
             @JsonProperty("algorithm_optimization")
-            JsonNode algorithmOptimization
+            JsonNode algorithmOptimization,
+            @JsonProperty("overview_summary")
+            JsonNode overviewSummary
     ) {
         public Result withSource(Source source) {
-            return new Result(youtubeVideoId, source, video, summary, commentAnalysis, metrics, algorithmOptimization);
+            return new Result(youtubeVideoId, source, video, summary, commentAnalysis, metrics,
+                    algorithmOptimization, overviewSummary);
         }
     }
 }

@@ -36,6 +36,7 @@ class RecommendReportConverterTest {
                {"category":"advice","content":"이렇게 해봐","author":"b","published_at":"2024","like_count":3}]}""";
     private static final String SUMMARY = "[{\"time\":\"0:00\",\"title\":\"intro\",\"content\":\"...\"}]";
     private static final String OPTIMIZATION = "{\"categoryList\":[],\"additionalSuggestions\":[]}";
+    private static final String OVERVIEW_SUMMARY = "{\"title\":\"진정성 있는 콘텐츠\",\"content\":\"반응이 좋아요.\",\"tag\":\"긍정\"}";
 
     private RecommendReport completedReport() {
         RecommendReport report = RecommendReport.builder()
@@ -43,7 +44,7 @@ class RecommendReportConverterTest {
                 .youtubeVideoId("yt1")
                 .status(RecommendReportStatus.PENDING)
                 .build();
-        report.complete(SUMMARY, COMMENT_ANALYSIS, METRICS, OPTIMIZATION);
+        report.complete(SUMMARY, COMMENT_ANALYSIS, METRICS, OPTIMIZATION, OVERVIEW_SUMMARY);
         return report;
     }
 
@@ -57,7 +58,7 @@ class RecommendReportConverterTest {
     }
 
     @Test
-    void toOverview_mapsMetricsAndCommentAnalysis_overviewSummaryNull() {
+    void toOverview_mapsMetricsAndCommentAnalysis_withOverviewSummary() {
         ReportResDto.OverviewReport overview = converter.toOverview(completedReport());
 
         assertThat(overview.reportId()).isEqualTo(7L);
@@ -71,7 +72,20 @@ class RecommendReportConverterTest {
         assertThat(overview.positiveComment()).isEqualTo(10L);
         assertThat(overview.adviceComment()).isEqualTo(3L);
         assertThat(overview.positiveCommentPercent()).isEqualTo(50.0);
-        assertThat(overview.overviewSummary()).isNull(); // 추천 리포트는 생성하지 않음
+        // 요약은 별도 조회 API 없이 개요 응답에 함께 실려 나간다 (raw passthrough)
+        assertThat(overview.overviewSummary()).isEqualTo(OVERVIEW_SUMMARY);
+    }
+
+    @Test
+    void toOverview_overviewSummaryNull_whenGeneratedBeforeSummaryFeature() {
+        RecommendReport old = RecommendReport.builder()
+                .id(7L)
+                .youtubeVideoId("yt1")
+                .status(RecommendReportStatus.PENDING)
+                .build();
+        old.complete(SUMMARY, COMMENT_ANALYSIS, METRICS, OPTIMIZATION, null);
+
+        assertThat(converter.toOverview(old).overviewSummary()).isNull();
     }
 
     @Test

@@ -45,7 +45,7 @@ class RecommendReportServiceTest {
                 .youtubeVideoId("yt1")
                 .status(RecommendReportStatus.PENDING)
                 .build();
-        completed.complete("[]", "{}", "{}", "{}"); // COMPLETED + generatedAt=now(fresh)
+        completed.complete("[]", "{}", "{}", "{}", "{}"); // COMPLETED + generatedAt=now(fresh)
         given(recommendReportRepository.findByYoutubeVideoId("yt1")).willReturn(Optional.of(completed));
 
         RecommendReportResDTO.Created result = recommendReportService.generate(member, 1L);
