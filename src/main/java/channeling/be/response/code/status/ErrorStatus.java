@@ -78,8 +78,8 @@ public enum ErrorStatus implements BaseErrorCode {
 
     //체험용 더미 리포트 관련 에러
     _DUMMY_REPORT_INVALID_URL(HttpStatus.BAD_REQUEST, "DUMMY_REPORT400", "유효하지 않은 유튜브 URL 입니다."),
-    _DUMMY_REPORT_BUSY(HttpStatus.TOO_MANY_REQUESTS, "DUMMY_REPORT429", "체험 리포트 생성 요청이 많습니다. 잠시 후 다시 시도해주세요."),
-    _DUMMY_REPORT_GENERATION_FAILED(HttpStatus.BAD_GATEWAY, "DUMMY_REPORT502", "체험 리포트 생성에 실패했습니다. 잠시 후 다시 시도해주세요."),
+    _DUMMY_REPORT_BUSY(HttpStatus.TOO_MANY_REQUESTS, "DUMMY_REPORT429", "지금 리포트 생성 요청이 몰려 있습니다. 잠시 후 다시 시도해주세요."),
+    _DUMMY_REPORT_GENERATION_FAILED(HttpStatus.BAD_GATEWAY, "DUMMY_REPORT502", "리포트 생성 서버에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요."),
 
     //대시보드 관련 에러
     _DASHBOARD_NOT_FOUND(HttpStatus.NOT_FOUND, "DASHBOARD404", "대시보드 데이터가 아직 없습니다."),

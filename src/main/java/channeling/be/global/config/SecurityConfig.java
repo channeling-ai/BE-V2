@@ -8,6 +8,7 @@ import channeling.be.global.infrastructure.jwt.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -62,6 +63,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         // K8s liveness/readiness probe는 인증 없이 접근 (401 방지)
                         .requestMatchers("/actuator/health/**").permitAll()
+                        // 체험 리포트
+                        .requestMatchers(HttpMethod.POST, "/dummy-reports").permitAll()
                         .requestMatchers("/test").authenticated()
                         .anyRequest().permitAll()
                 )
