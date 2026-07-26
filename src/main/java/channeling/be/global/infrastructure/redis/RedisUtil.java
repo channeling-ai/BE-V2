@@ -6,9 +6,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -124,6 +126,22 @@ public class RedisUtil {
         return stringRedisTemplate.opsForValue()
                 .setIfAbsent(key, value, Duration.ofSeconds(duration));
     }
+
+    /**
+     * 저장된 값이 기대값과 일치할 때만 key를 삭제 (Lua로 조회·삭제를 한 트랜잭션으로 묶음).
+     * 분산 락 해제에 쓴다 — TTL 만료 후 다른 요청이 새로 잡은 락을 남이 지우는 것을 막는다.
+     *
+     * @return 삭제했으면 true, 값이 다르거나 key가 없으면 false
+     */
+    public boolean deleteIfValueMatches(String key, String expectedValue) {
+        Long deleted = stringRedisTemplate.execute(
+                DELETE_IF_VALUE_MATCHES, List.of(key), expectedValue);
+        return Long.valueOf(1L).equals(deleted);
+    }
+
+    private static final RedisScript<Long> DELETE_IF_VALUE_MATCHES = RedisScript.of(
+            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+            Long.class);
 
     /**
      * 멤버 ID로 저장된 구글 액세스 토큰을 삭제합니다.

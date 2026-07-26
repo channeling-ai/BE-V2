@@ -33,6 +33,7 @@ public class DummyReportServiceImpl implements DummyReportService {
 
     private final RecommendReportRepository recommendReportRepository;
     private final DummyReportCache dummyReportCache;
+    private final DummyReportLock dummyReportLock;
     private final DummyReportLlmClient llmClient;
     private final ThreadPoolTaskExecutor dummyReportExecutor;
     private final ObjectMapper objectMapper;
@@ -46,11 +47,13 @@ public class DummyReportServiceImpl implements DummyReportService {
     // 전용 풀을 이름이 아니라 @Qualifier로 명시해 주입한다 (@RequiredArgsConstructor는 @Qualifier를 생성자로 옮기지 않음).
     public DummyReportServiceImpl(RecommendReportRepository recommendReportRepository,
                                   DummyReportCache dummyReportCache,
+                                  DummyReportLock dummyReportLock,
                                   DummyReportLlmClient llmClient,
                                   @Qualifier("dummyReportExecutor") ThreadPoolTaskExecutor dummyReportExecutor,
                                   ObjectMapper objectMapper) {
         this.recommendReportRepository = recommendReportRepository;
         this.dummyReportCache = dummyReportCache;
+        this.dummyReportLock = dummyReportLock;
         this.llmClient = llmClient;
         this.dummyReportExecutor = dummyReportExecutor;
         this.objectMapper = objectMapper;
@@ -75,12 +78,24 @@ public class DummyReportServiceImpl implements DummyReportService {
             return cached.get().withSource(DummyReportResDTO.Source.CACHE);
         }
 
-        // 3) 전용 스레드풀에서 생성 — 큐가 차 있으면 즉시 429
-        DummyReportResDTO.Result generated = generateInIsolatedPool(youtubeVideoId);
+        // 3) 생성 배타 락 — 같은 영상을 동시에 여러 번 생성하지 않는다.
+        //    캐시 조회 이후에만 잡으므로 히트 경로에는 Redis 왕복이 늘지 않는다.
+        String lockToken = dummyReportLock.acquire(youtubeVideoId)
+                .orElseThrow(() -> {
+                    log.info("더미 리포트 생성 중복 요청 거절 - videoId: {}", youtubeVideoId);
+                    return new DummyReportHandler(ErrorStatus._DUMMY_REPORT_ALREADY_GENERATING);
+                });
+        try {
+            // 4) 전용 스레드풀에서 생성 — 큐가 차 있으면 즉시 429
+            DummyReportResDTO.Result generated = generateInIsolatedPool(youtubeVideoId);
 
-        // 실패는 여기까지 오지 않는다 → 실패 결과는 캐시되지 않는다
-        dummyReportCache.put(youtubeVideoId, generated);
-        return generated;
+            // 실패는 여기까지 오지 않는다 → 실패 결과는 캐시되지 않는다
+            // 캐시를 채운 뒤에 락이 풀려야 한다 (finally). 순서가 반대면 그 틈에 들어온 요청이 다시 생성한다.
+            dummyReportCache.put(youtubeVideoId, generated);
+            return generated;
+        } finally {
+            dummyReportLock.release(youtubeVideoId, lockToken);
+        }
     }
 
     /**

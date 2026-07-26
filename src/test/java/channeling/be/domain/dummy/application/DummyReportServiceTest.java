@@ -13,20 +13,31 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.BDDMockito.willThrow;
 
@@ -35,9 +46,11 @@ class DummyReportServiceTest {
 
     private static final String URL = "https://youtu.be/dQw4w9WgXcQ";
     private static final String VIDEO_ID = "dQw4w9WgXcQ";
+    private static final String TOKEN = "lock-token";
 
     @Mock RecommendReportRepository recommendReportRepository;
     @Mock DummyReportCache dummyReportCache;
+    @Mock DummyReportLock dummyReportLock;
     @Mock DummyReportLlmClient llmClient;
 
     ThreadPoolTaskExecutor executor;
@@ -53,7 +66,7 @@ class DummyReportServiceTest {
         executor.initialize();
 
         service = new DummyReportServiceImpl(
-                recommendReportRepository, dummyReportCache, llmClient, executor, new ObjectMapper());
+                recommendReportRepository, dummyReportCache, dummyReportLock, llmClient, executor, new ObjectMapper());
         ReflectionTestUtils.setField(service, "readTimeoutSeconds", 5L);
         ReflectionTestUtils.setField(service, "timeoutMarginSeconds", 1L);
     }
@@ -111,6 +124,7 @@ class DummyReportServiceTest {
                 .build();
         given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.of(pending));
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
         given(llmClient.generate(VIDEO_ID)).willReturn(generated());
 
         DummyReportResDTO.Result result = service.generate(URL);
@@ -133,6 +147,7 @@ class DummyReportServiceTest {
     void miss_generatesAndCachesResult() {
         given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
         given(llmClient.generate(VIDEO_ID)).willReturn(generated());
 
         DummyReportResDTO.Result result = service.generate(URL);
@@ -145,6 +160,7 @@ class DummyReportServiceTest {
     void generationFailure_throwsBadGateway_andDoesNotCache() {
         given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
         willThrow(new DummyReportLlmClient.DummyReportGenerationException("boom"))
                 .given(llmClient).generate(VIDEO_ID);
 
@@ -162,6 +178,7 @@ class DummyReportServiceTest {
         ReflectionTestUtils.setField(service, "timeoutMarginSeconds", 1L);
         given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
         given(llmClient.generate(VIDEO_ID)).willAnswer(invocation -> {
             Thread.sleep(10_000); // HTTP 타임아웃 밖에서 멈춘 상황
             return generated();
@@ -176,10 +193,101 @@ class DummyReportServiceTest {
     }
 
     @Test
+    void hitPaths_doNotTakeLock() {
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.of(generated()));
+
+        service.generate(URL);
+
+        verify(dummyReportLock, never()).acquire(anyString());
+    }
+
+    @Test
+    void lockHeldByAnotherRequest_throwsAlreadyGenerating_withoutLlmCall() {
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.generate(URL))
+                .isInstanceOf(GeneralException.class)
+                .extracting(e -> ((GeneralException) e).getCode())
+                .isEqualTo(ErrorStatus._DUMMY_REPORT_ALREADY_GENERATING);
+
+        verify(llmClient, never()).generate(anyString());
+        // 남의 락을 건드리지 않는다
+        verify(dummyReportLock, never()).release(anyString(), anyString());
+    }
+
+    @Test
+    void lockIsReleasedAfterCachePut_onSuccess() {
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
+        given(llmClient.generate(VIDEO_ID)).willReturn(generated());
+
+        service.generate(URL);
+
+        // 순서가 반대면 해제와 캐시 반영 사이에 들어온 요청이 다시 생성한다
+        InOrder inOrder = inOrder(dummyReportCache, dummyReportLock);
+        inOrder.verify(dummyReportCache).put(anyString(), any());
+        inOrder.verify(dummyReportLock).release(VIDEO_ID, TOKEN);
+    }
+
+    @Test
+    void lockIsReleased_evenWhenGenerationFails() {
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
+        willThrow(new DummyReportLlmClient.DummyReportGenerationException("boom"))
+                .given(llmClient).generate(VIDEO_ID);
+
+        assertThatThrownBy(() -> service.generate(URL)).isInstanceOf(GeneralException.class);
+
+        // 해제되지 않으면 TTL 동안 그 영상은 재시도조차 못 한다
+        verify(dummyReportLock).release(VIDEO_ID, TOKEN);
+    }
+
+    @Test
+    void concurrentRequestsForSameVideo_generateExactlyOnce() throws Exception {
+        given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        // 실제 락과 같은 배타 동작: 첫 호출만 토큰을 받는다
+        AtomicBoolean taken = new AtomicBoolean(false);
+        given(dummyReportLock.acquire(VIDEO_ID))
+                .willAnswer(invocation -> taken.compareAndSet(false, true) ? Optional.of(TOKEN) : Optional.empty());
+        given(llmClient.generate(VIDEO_ID)).willReturn(generated());
+
+        ExecutorService callers = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            Callable<Object> call = () -> {
+                start.await();
+                try {
+                    return service.generate(URL);
+                } catch (GeneralException e) {
+                    return e.getCode();
+                }
+            };
+            Future<Object> first = callers.submit(call);
+            Future<Object> second = callers.submit(call);
+            start.countDown();
+
+            assertThat(List.of(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS)))
+                    .anySatisfy(r -> assertThat(r).isInstanceOf(DummyReportResDTO.Result.class))
+                    .anySatisfy(r -> assertThat(r).isEqualTo(ErrorStatus._DUMMY_REPORT_ALREADY_GENERATING));
+        } finally {
+            callers.shutdownNow();
+        }
+
+        verify(llmClient, times(1)).generate(VIDEO_ID);
+    }
+
+    @Test
     void poolSaturated_throwsTooManyRequests() {
         executor.shutdown(); // 이후 submit은 즉시 거절 — 풀 포화와 동일한 경로
         given(recommendReportRepository.findWithVideoByYoutubeVideoId(VIDEO_ID)).willReturn(Optional.empty());
         given(dummyReportCache.get(VIDEO_ID)).willReturn(Optional.empty());
+        given(dummyReportLock.acquire(VIDEO_ID)).willReturn(Optional.of(TOKEN));
 
         assertThatThrownBy(() -> service.generate(URL))
                 .isInstanceOf(GeneralException.class)

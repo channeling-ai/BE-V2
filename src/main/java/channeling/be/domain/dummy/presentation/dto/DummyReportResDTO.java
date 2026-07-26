@@ -58,6 +58,8 @@ public class DummyReportResDTO {
     /**
      * 추천 리포트와 동일한 blob 구조(4개 본문 + 개요 요약) + 영상 메타.
      * 두 출처(추천 테이블 jsonb / FastAPI 응답)가 같은 shape이므로 blob은 파싱 없이 JsonNode로 그대로 통과시킨다.
+     * 아래 snake_case @JsonProperty는 Redis 캐시 직렬화 전용이다 — 컨트롤러는 Result가 아니라
+     * 섹션별로 변환된 응답(ReportResDto.*)을 반환하므로 프론트 계약과 무관하다.
      */
     public record Result(
             String youtubeVideoId,
