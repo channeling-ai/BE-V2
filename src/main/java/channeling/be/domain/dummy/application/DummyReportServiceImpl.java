@@ -3,6 +3,7 @@ package channeling.be.domain.dummy.application;
 import channeling.be.domain.dummy.infrastructure.DummyReportCache;
 import channeling.be.domain.dummy.infrastructure.DummyReportLlmClient;
 import channeling.be.domain.dummy.presentation.dto.DummyReportResDTO;
+import channeling.be.domain.recommend.domain.PoolVideo;
 import channeling.be.domain.recommend.domain.RecommendReport;
 import channeling.be.domain.recommend.domain.RecommendReportStatus;
 import channeling.be.domain.recommend.domain.repository.RecommendReportRepository;
@@ -96,10 +97,31 @@ public class DummyReportServiceImpl implements DummyReportService {
         return new DummyReportResDTO.Result(
                 youtubeVideoId,
                 DummyReportResDTO.Source.RECOMMEND,
+                toVideoInfo(report),
                 readTree(report.getSummaryJson()),
                 readTree(report.getCommentJson()),
                 readTree(report.getMetricsJson()),
                 readTree(report.getOptimizationJson())
+        );
+    }
+
+    /**
+     * 추천 경로는 FastAPI를 타지 않으므로 영상 메타를 풀에서 채운다.
+     * PoolVideo에는 롱폼/숏폼 구분이 없어 videoType은 null로 내려간다.
+     * poolVideo는 풀 갱신으로 영상이 빠지면 null이 될 수 있다.
+     */
+    private DummyReportResDTO.VideoInfo toVideoInfo(RecommendReport report) {
+        PoolVideo poolVideo = report.getPoolVideo();
+        if (poolVideo == null) {
+            return null;
+        }
+        return new DummyReportResDTO.VideoInfo(
+                poolVideo.getTitle(),
+                poolVideo.getThumbnail(),
+                null,
+                poolVideo.getPublishedAt(),
+                poolVideo.getChannelPool() != null ? poolVideo.getChannelPool().getChannelTitle() : null,
+                report.getGeneratedAt()
         );
     }
 

@@ -74,7 +74,7 @@ class DummyReportServiceTest {
 
     private DummyReportResDTO.Result generated() {
         return new DummyReportResDTO.Result(
-                VIDEO_ID, DummyReportResDTO.Source.GENERATED, null, null, null, null);
+                VIDEO_ID, DummyReportResDTO.Source.GENERATED, null, null, null, null, null);
     }
 
     @Test

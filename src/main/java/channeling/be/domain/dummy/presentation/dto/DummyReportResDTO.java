@@ -1,7 +1,12 @@
 package channeling.be.domain.dummy.presentation.dto;
 
+import channeling.be.domain.video.domain.VideoType;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+import java.time.LocalDateTime;
 
 public class DummyReportResDTO {
 
@@ -16,12 +21,48 @@ public class DummyReportResDTO {
     }
 
     /**
-     * 추천 리포트와 동일한 4개 blob 구조.
-     * 두 출처(추천 테이블 jsonb / FastAPI 응답)가 같은 shape이므로 파싱 없이 JsonNode로 그대로 통과시킨다.
+     * VIDEO 섹션 응답 — 필드명은 일반 리포트의 VideoResDTO.ReportVideoInfo와 일치시킨다.
+     * (ChannelName의 대문자 시작도 그쪽 JSON 키를 그대로 따른 것이다.)
+     * FastAPI는 snake_case로 내려주므로 @JsonAlias로 읽고, 응답은 camelCase로 나간다.
+     */
+    public record VideoInfo(
+            @Schema(description = "비디오 제목")
+            @JsonAlias("video_title")
+            String videoTitle,
+
+            @Schema(description = "비디오 썸네일 URL")
+            @JsonAlias("video_thumbnail_url")
+            String videoThumbnailUrl,
+
+            @Schema(description = "롱폼/숏폼 구분 (LONG: 롱폼, SHORTS: 숏폼)")
+            @JsonAlias("video_type")
+            VideoType videoType,
+
+            @Schema(description = "비디오 업로드 날짜")
+            @JsonAlias("video_created_date")
+            LocalDateTime videoCreatedDate,
+
+            @Schema(description = "채널 이름")
+            @JsonProperty("ChannelName")
+            @JsonAlias("channel_name")
+            String ChannelName,
+
+            @Schema(description = "리포트 생성 날짜")
+            LocalDateTime createdAt
+    ) {
+        public VideoInfo withCreatedAt(LocalDateTime createdAt) {
+            return new VideoInfo(videoTitle, videoThumbnailUrl, videoType, videoCreatedDate, ChannelName, createdAt);
+        }
+    }
+
+    /**
+     * 추천 리포트와 동일한 4개 blob 구조 + 영상 메타.
+     * 두 출처(추천 테이블 jsonb / FastAPI 응답)가 같은 shape이므로 blob은 파싱 없이 JsonNode로 그대로 통과시킨다.
      */
     public record Result(
             String youtubeVideoId,
             Source source,
+            VideoInfo video,
             JsonNode summary,
             @JsonProperty("comment_analysis")
             JsonNode commentAnalysis,
@@ -30,7 +71,7 @@ public class DummyReportResDTO {
             JsonNode algorithmOptimization
     ) {
         public Result withSource(Source source) {
-            return new Result(youtubeVideoId, source, summary, commentAnalysis, metrics, algorithmOptimization);
+            return new Result(youtubeVideoId, source, video, summary, commentAnalysis, metrics, algorithmOptimization);
         }
     }
 }

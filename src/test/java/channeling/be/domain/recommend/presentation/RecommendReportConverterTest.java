@@ -6,6 +6,7 @@ import channeling.be.domain.recommend.domain.PoolVideo;
 import channeling.be.domain.recommend.domain.RecommendReport;
 import channeling.be.domain.recommend.domain.RecommendReportStatus;
 import channeling.be.domain.recommend.presentation.dto.RecommendReportConverter;
+import channeling.be.domain.report.presentation.ReportBlobConverter;
 import channeling.be.domain.report.presentation.ReportResDto;
 import channeling.be.domain.video.domain.VideoCategory;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -21,7 +22,8 @@ class RecommendReportConverterTest {
     // Spring Boot 기본과 동일하게 unknown 프로퍼티는 무시
     private final ObjectMapper objectMapper = new ObjectMapper()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-    private final RecommendReportConverter converter = new RecommendReportConverter(objectMapper);
+    private final RecommendReportConverter converter =
+            new RecommendReportConverter(new ReportBlobConverter(objectMapper));
 
     private static final String METRICS = """
             {"view":1000,"view_channel_avg":500.0,"like_count":100,"like_channel_avg":50.0,

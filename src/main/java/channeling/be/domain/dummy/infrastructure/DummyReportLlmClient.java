@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
@@ -76,11 +77,30 @@ public class DummyReportLlmClient {
         return new DummyReportResDTO.Result(
                 youtubeVideoId,
                 DummyReportResDTO.Source.GENERATED,
+                readVideo(result.get("video"), youtubeVideoId),
                 result.get("summary"),
                 result.get("comment_analysis"),
                 result.get("metrics"),
                 result.get("algorithm_optimization")
         );
+    }
+
+    /**
+     * FastAPI가 함께 내려주는 영상 메타(snake_case). 리포트 생성일자는 백엔드가 채운다.
+     * 메타가 없거나 형식이 어긋나도 리포트 본문은 유효하므로, 실패시키지 않고 null로 둔다.
+     */
+    private DummyReportResDTO.VideoInfo readVideo(JsonNode video, String youtubeVideoId) {
+        if (video == null || video.isNull()) {
+            log.warn("FastAPI 더미 리포트 응답에 video 메타가 없습니다 - videoId: {}", youtubeVideoId);
+            return null;
+        }
+        try {
+            return objectMapper.treeToValue(video, DummyReportResDTO.VideoInfo.class)
+                    .withCreatedAt(LocalDateTime.now());
+        } catch (Exception e) {
+            log.warn("FastAPI 더미 리포트 video 메타 파싱 실패 - videoId: {}", youtubeVideoId, e);
+            return null;
+        }
     }
 
     public static class DummyReportGenerationException extends RuntimeException {
