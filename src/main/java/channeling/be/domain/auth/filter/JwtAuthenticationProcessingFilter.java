@@ -42,6 +42,7 @@ public class JwtAuthenticationProcessingFilter extends OncePerRequestFilter {
             "/v3/api-docs/**",
             "/members/login/**",
             "/dummies/**",
+            "/dummy-reports/**",
             // /actuator/health 뿐 아니라 /actuator/health/liveness, /readiness 등
             // K8s probe 하위 경로까지 인증 제외 (AntPathMatcher는 정확 일치라 /** 필요)
             "/actuator/health/**"

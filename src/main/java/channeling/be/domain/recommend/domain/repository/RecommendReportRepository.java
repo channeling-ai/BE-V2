@@ -13,6 +13,19 @@ public interface RecommendReportRepository extends JpaRepository<RecommendReport
     Optional<RecommendReport> findByYoutubeVideoId(String youtubeVideoId);
 
     /**
+     * 영상 메타(poolVideo, 그 채널)까지 한 번에 가져온다.
+     * 체험용 리포트는 트랜잭션 밖에서 응답을 조립하므로 LAZY 프록시를 남기면 안 된다.
+     * pool_video_id는 풀 갱신으로 null이 될 수 있어 left join.
+     */
+    @Query("""
+            SELECT r FROM RecommendReport r
+            LEFT JOIN FETCH r.poolVideo pv
+            LEFT JOIN FETCH pv.channelPool
+            WHERE r.youtubeVideoId = :youtubeVideoId
+            """)
+    Optional<RecommendReport> findWithVideoByYoutubeVideoId(@Param("youtubeVideoId") String youtubeVideoId);
+
+    /**
      * 리포트 생성/재생성을 단일 원자 연산으로 선점한다.
      * - 행 없음 → PENDING insert (선점 성공)
      * - FAILED / stale COMPLETED / stuck PENDING → PENDING으로 전이 (선점 성공)

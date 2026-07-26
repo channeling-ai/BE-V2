@@ -6,6 +6,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import software.amazon.awssdk.services.s3.S3Client;
 
+/**
+ * @deprecated 곧 삭제될 예정인 레거시 더미 API입니다. 체험 리포트는 {@link DummyReportController}(/dummy-reports)를 사용하세요.
+ */
+@Deprecated
 @RestController
 @RequestMapping("/dummies")
 @RequiredArgsConstructor

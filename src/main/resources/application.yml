@@ -38,3 +38,23 @@ management:
       probes:
         enabled: true
       show-details: never
+
+# 체험용 더미 리포트 (로그인 없이 URL만으로 즉석 생성)
+# 실제 값은 배포 환경에서 튜닝한다 — 서버 부담 최소화 우선.
+dummy-report:
+  cache-ttl-seconds: ${DUMMY_REPORT_CACHE_TTL_SECONDS:86400}   # 24h
+  executor:
+    core-size: ${DUMMY_REPORT_EXECUTOR_CORE_SIZE:2}
+    queue-capacity: ${DUMMY_REPORT_EXECUTOR_QUEUE_CAPACITY:2}  # 짧은 버퍼 후 429로 거절
+  llm:
+    connect-timeout-seconds: ${DUMMY_REPORT_LLM_CONNECT_TIMEOUT_SECONDS:5}
+    read-timeout-seconds: ${DUMMY_REPORT_LLM_READ_TIMEOUT_SECONDS:300}
+  # read-timeout 위에 더하는 여유분 — HTTP 밖(파싱/큐 대기 등)에서 막히는 경우의 대기 상한
+  generation-timeout-margin-seconds: ${DUMMY_REPORT_GENERATION_TIMEOUT_MARGIN_SECONDS:30}
+  rate-limit:
+    # 캐시 히트를 포함한 모든 요청을 센다. 섹션 API라 영상 1개당 최대 4회 호출되는 점을 감안해 넉넉히 잡는다
+    ip-hourly: ${DUMMY_REPORT_IP_HOURLY_LIMIT:40}
+    ip-daily: ${DUMMY_REPORT_IP_DAILY_LIMIT:200}
+  budget:
+    # 전체 일일 생성 비용 상한(USD). 소진되면 새 생성만 503, 캐시/추천 히트는 계속 응답
+    daily-usd: ${DUMMY_REPORT_DAILY_BUDGET_USD:2.0}
