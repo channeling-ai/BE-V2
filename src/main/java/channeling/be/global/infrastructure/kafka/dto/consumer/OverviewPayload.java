@@ -47,6 +47,7 @@ public record OverviewPayload(
             String category,
             String content,
             String author,
+            @JsonAlias("author_profile_image_url") String authorProfileImageUrl,
             @JsonAlias("published_at") String publishedAt,
             @JsonAlias("like_count")   Long likeCount
     ) {}

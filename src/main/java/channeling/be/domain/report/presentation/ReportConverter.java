@@ -79,6 +79,7 @@ public class ReportConverter {
                 toCategory(comment.getCommentType()),
                 comment.getContent(),
                 comment.getAuthor(),
+                comment.getAuthorProfileImageUrl(),
                 toPublishedAt(comment.getPublishedAt()),
                 comment.getLikeCount()
         );

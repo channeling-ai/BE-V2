@@ -144,6 +144,7 @@ public class ReportResultKafkaConsumer {
                             .commentType(mapCategory(rc.category()))
                             .content(rc.content())
                             .author(rc.author())
+                            .authorProfileImageUrl(rc.authorProfileImageUrl())
                             .likeCount(rc.likeCount())
                             .publishedAt(parsePublishedAt(rc.publishedAt()))
                             .representative(true)
@@ -177,7 +178,7 @@ public class ReportResultKafkaConsumer {
         task.getReport().updateAnalysis(leaveAnalyzeJson, optimizationJson, retentionGraphJson, analysisSummaryJson);
     }
 
-    /** AI 서버가 내려주는 RFC3339(예: 2026-07-31T12:00:00Z) 문자열을 UTC LocalDateTime으로 변환한다. */
+    /** YouTube 값 RFC3339(예: 2026-07-31T12:00:00Z) 문자열을 UTC LocalDateTime으로 변환한다. */
     private LocalDateTime parsePublishedAt(String publishedAt) {
         if (publishedAt == null || publishedAt.isBlank()) return null;
         try {

@@ -103,7 +103,9 @@ public class ReportResDto {
         String category,
         String content,
         String author,
-        @Schema(description = "댓글 작성 시각 (미저장 항목이라 일반 리포트에서는 null)")
+        @Schema(description = "작성자 프로필 이미지 URL")
+        String authorProfileImageUrl,
+        @Schema(description = "댓글 작성 시각")
         String publishedAt,
         Long likeCount
     ) {}

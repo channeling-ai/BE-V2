@@ -96,7 +96,8 @@ public class ReportBlobConverter {
         if (comments == null) return List.of();
         return comments.stream()
                 .map(rc -> new ReportResDto.RepresentativeCommentRes(
-                        rc.category(), rc.content(), rc.author(), rc.publishedAt(), rc.likeCount()))
+                        rc.category(), rc.content(), rc.author(), rc.authorProfileImageUrl(),
+                        rc.publishedAt(), rc.likeCount()))
                 .toList();
     }
 
