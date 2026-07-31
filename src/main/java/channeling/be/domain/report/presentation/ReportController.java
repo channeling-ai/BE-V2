@@ -42,7 +42,7 @@ public class ReportController implements ReportSwagger {
             @PathVariable("report-id") Long reportId,
             @LoginMember Member loginMember) {
         Report report = reportService.checkReport(reportId, PageType.OVERVIEW, loginMember);
-        return ApiResponse.onSuccess(ReportConverter.toOverview(report));
+        return ApiResponse.onSuccess(reportService.getOverview(report));
     }
 
     @Override

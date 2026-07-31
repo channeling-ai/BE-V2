@@ -41,7 +41,8 @@ public class ReportBlobConverter {
                 ca.totalCommentCount(),
                 ca.neutralCount(), ca.adviceCount(), ca.positiveCount(), ca.negativeCount(),
                 ca.positivePct(), ca.negativePct(), ca.neutralPct(), ca.advicePct(),
-                writeCommentSummary(ca.representativeComments()),
+                writeJson(ca.categorySummaries()),
+                toRepresentativeComments(ca.representativeComments()),
                 overviewSummaryJson
         );
     }
@@ -90,10 +91,20 @@ public class ReportBlobConverter {
         }
     }
 
-    private String writeCommentSummary(List<OverviewPayload.RepresentativeComment> comments) {
-        if (comments == null) return null;
+    private List<ReportResDto.RepresentativeCommentRes> toRepresentativeComments(
+            List<OverviewPayload.RepresentativeComment> comments) {
+        if (comments == null) return List.of();
+        return comments.stream()
+                .map(rc -> new ReportResDto.RepresentativeCommentRes(
+                        rc.category(), rc.content(), rc.author(), rc.authorProfileImageUrl(),
+                        rc.publishedAt(), rc.likeCount()))
+                .toList();
+    }
+
+    private String writeJson(OverviewPayload.CategorySummaries categorySummaries) {
+        if (categorySummaries == null) return null;
         try {
-            return objectMapper.writeValueAsString(comments);
+            return objectMapper.writeValueAsString(categorySummaries);
         } catch (JsonProcessingException e) {
             return null;
         }

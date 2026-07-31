@@ -5,6 +5,8 @@ import channeling.be.domain.report.domain.Report;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Getter
 @Builder
@@ -29,8 +31,14 @@ public class Comment extends BaseEntity {
     @Column
     private String author;
 
+    @Column(name = "author_profile_image_url", length = 500)
+    private String authorProfileImageUrl;
+
     @Column
     private Long likeCount;
+
+    @Column(name = "published_at")
+    private LocalDateTime publishedAt;
 
     @Column(name = "is_representative", nullable = false)
     @Builder.Default

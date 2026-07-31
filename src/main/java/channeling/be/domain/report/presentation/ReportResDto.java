@@ -88,12 +88,26 @@ public class ReportResDto {
         Double neutralCommentPercent,
         @Schema(description = "조언 비율")
         Double adviceCommentPercent,
-        @Schema(description = "카테고리별 댓글 요약 JSON")
+        @Schema(description = "카테고리별 댓글 한줄 요약 JSON")
         @JsonRawValue
         String commentSummary,
+        @Schema(description = "카테고리별 대표 댓글 목록")
+        List<RepresentativeCommentRes> comments,
         @Schema(description = "overview 요약 JSON")
         @JsonRawValue
         String overviewSummary
+    ) {}
+
+    public record RepresentativeCommentRes(
+        @Schema(description = "댓글 카테고리 (positive/negative/neutral/advice)")
+        String category,
+        String content,
+        String author,
+        @Schema(description = "작성자 프로필 이미지 URL")
+        String authorProfileImageUrl,
+        @Schema(description = "댓글 작성 시각")
+        String publishedAt,
+        Long likeCount
     ) {}
 
     public record AnalysisReport (

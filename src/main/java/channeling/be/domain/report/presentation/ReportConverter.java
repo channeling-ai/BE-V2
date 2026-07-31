@@ -7,6 +7,9 @@ import channeling.be.domain.report.domain.repository.ReportRepository;
 import channeling.be.domain.task.domain.Task;
 import org.springframework.data.domain.Page;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -41,7 +44,7 @@ public class ReportConverter {
         );
     }
 
-    public static ReportResDto.OverviewReport toOverview(Report report) {
+    public static ReportResDto.OverviewReport toOverview(Report report, List<Comment> comments) {
         return new ReportResDto.OverviewReport(
                 report.getId(),
                 report.getView(),
@@ -64,8 +67,37 @@ public class ReportConverter {
                 report.getNeutralCommentPercent(),
                 report.getAdviceCommentPercent(),
                 report.getCommentSummary(),
+                comments.stream()
+                        .map(ReportConverter::toRepresentativeCommentRes)
+                        .collect(Collectors.toList()),
                 report.getOverviewSummary()
         );
+    }
+
+    private static ReportResDto.RepresentativeCommentRes toRepresentativeCommentRes(Comment comment) {
+        return new ReportResDto.RepresentativeCommentRes(
+                toCategory(comment.getCommentType()),
+                comment.getContent(),
+                comment.getAuthor(),
+                comment.getAuthorProfileImageUrl(),
+                toPublishedAt(comment.getPublishedAt()),
+                comment.getLikeCount()
+        );
+    }
+
+    /** UTC로 저장된 값을 AI 서버가 내려주던 RFC3339 형태로 되돌린다. */
+    private static String toPublishedAt(LocalDateTime publishedAt) {
+        if (publishedAt == null) return null;
+        return publishedAt.atOffset(ZoneOffset.UTC).format(DateTimeFormatter.ISO_INSTANT);
+    }
+
+    private static String toCategory(CommentType commentType) {
+        return switch (commentType) {
+            case POSITIVE -> "positive";
+            case NEGATIVE -> "negative";
+            case NEUTRAL -> "neutral";
+            case ADVICE_OPINION -> "advice";
+        };
     }
 
     public static ReportResDto.AnalysisReport toAnalysis(Report report) {
