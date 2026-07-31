@@ -113,8 +113,8 @@ public class ReportResultKafkaConsumer {
                 ? result.overviewSummary().toJson() : null;
         String seoSummaryJson = result.seoSummary() != null
                 ? result.seoSummary().toJson() : null;
-        String commentSummaryJson = ca.representativeComments() != null
-                ? objectMapper.writeValueAsString(ca.representativeComments()) : null;
+        String commentSummaryJson = ca.categorySummaries() != null
+                ? objectMapper.writeValueAsString(ca.categorySummaries()) : null;
         String summaryJson = result.summary() != null
                 ? objectMapper.writeValueAsString(result.summary()) : null;
 

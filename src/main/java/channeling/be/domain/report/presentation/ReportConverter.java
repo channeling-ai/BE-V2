@@ -41,7 +41,7 @@ public class ReportConverter {
         );
     }
 
-    public static ReportResDto.OverviewReport toOverview(Report report) {
+    public static ReportResDto.OverviewReport toOverview(Report report, List<Comment> comments) {
         return new ReportResDto.OverviewReport(
                 report.getId(),
                 report.getView(),
@@ -64,8 +64,30 @@ public class ReportConverter {
                 report.getNeutralCommentPercent(),
                 report.getAdviceCommentPercent(),
                 report.getCommentSummary(),
+                comments.stream()
+                        .map(ReportConverter::toRepresentativeCommentRes)
+                        .collect(Collectors.toList()),
                 report.getOverviewSummary()
         );
+    }
+
+    private static ReportResDto.RepresentativeCommentRes toRepresentativeCommentRes(Comment comment) {
+        return new ReportResDto.RepresentativeCommentRes(
+                toCategory(comment.getCommentType()),
+                comment.getContent(),
+                comment.getAuthor(),
+                null, // published_at은 Comment 테이블에 저장되지 않음
+                comment.getLikeCount()
+        );
+    }
+
+    private static String toCategory(CommentType commentType) {
+        return switch (commentType) {
+            case POSITIVE -> "positive";
+            case NEGATIVE -> "negative";
+            case NEUTRAL -> "neutral";
+            case ADVICE_OPINION -> "advice";
+        };
     }
 
     public static ReportResDto.AnalysisReport toAnalysis(Report report) {

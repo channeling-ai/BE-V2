@@ -94,6 +94,12 @@ public class ReportServiceImpl implements ReportService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public ReportResDto.OverviewReport getOverview(Report report) {
+        return ReportConverter.toOverview(report, commentRepository.findByReport(report));
+    }
+
+    @Override
     public Report checkReport(Long reportId, PageType type, Member member) {
         Task task = taskRepository.findByReportId(reportId)
                 .orElseThrow(() -> new TaskHandler(ErrorStatus._REPORT_NOT_FOUND));
