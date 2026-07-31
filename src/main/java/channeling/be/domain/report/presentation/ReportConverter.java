@@ -7,6 +7,9 @@ import channeling.be.domain.report.domain.repository.ReportRepository;
 import channeling.be.domain.task.domain.Task;
 import org.springframework.data.domain.Page;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -76,9 +79,15 @@ public class ReportConverter {
                 toCategory(comment.getCommentType()),
                 comment.getContent(),
                 comment.getAuthor(),
-                null, // published_at은 Comment 테이블에 저장되지 않음
+                toPublishedAt(comment.getPublishedAt()),
                 comment.getLikeCount()
         );
+    }
+
+    /** UTC로 저장된 값을 AI 서버가 내려주던 RFC3339 형태로 되돌린다. */
+    private static String toPublishedAt(LocalDateTime publishedAt) {
+        if (publishedAt == null) return null;
+        return publishedAt.atOffset(ZoneOffset.UTC).format(DateTimeFormatter.ISO_INSTANT);
     }
 
     private static String toCategory(CommentType commentType) {

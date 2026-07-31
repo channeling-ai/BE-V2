@@ -17,6 +17,10 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -141,6 +145,7 @@ public class ReportResultKafkaConsumer {
                             .content(rc.content())
                             .author(rc.author())
                             .likeCount(rc.likeCount())
+                            .publishedAt(parsePublishedAt(rc.publishedAt()))
                             .representative(true)
                             .build())
                     .collect(Collectors.toList());
@@ -170,6 +175,17 @@ public class ReportResultKafkaConsumer {
                 ? result.analysisSummary().toJson() : null;
 
         task.getReport().updateAnalysis(leaveAnalyzeJson, optimizationJson, retentionGraphJson, analysisSummaryJson);
+    }
+
+    /** AI 서버가 내려주는 RFC3339(예: 2026-07-31T12:00:00Z) 문자열을 UTC LocalDateTime으로 변환한다. */
+    private LocalDateTime parsePublishedAt(String publishedAt) {
+        if (publishedAt == null || publishedAt.isBlank()) return null;
+        try {
+            return OffsetDateTime.parse(publishedAt).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        } catch (DateTimeParseException e) {
+            log.warn("댓글 published_at 파싱 실패: {}", publishedAt);
+            return null;
+        }
     }
 
     private CommentType mapCategory(String category) {
