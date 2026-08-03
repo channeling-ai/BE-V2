@@ -36,7 +36,7 @@ public class SubscriptionWriter {
     /** 구독 저장(멤버당 1개 갱신/신규) + 결제이력 + 멤버 등급 변경 */
     @Transactional
     public void saveSuccessfulPayment(Long memberId, SubscriptionPlan plan, BillingCycle cycle,
-                                      String bid, String orderId, String tid, int amount) {
+                                      String bid, String orderId, String tid, int amount, String receiptUrl) {
 
         LocalDate today = LocalDate.now();
         LocalDate nextBillingDate = today.plusMonths(cycle.getMonths());
@@ -53,7 +53,7 @@ public class SubscriptionWriter {
                 .orElseGet(() -> subscriptionRepository.save(
                         Subscription.create(memberId, bid, plan, cycle, today, nextBillingDate)));
 
-        paymentHistoryRepository.save(PaymentHistory.paid(subscription.getId(), orderId, tid, amount));
+        paymentHistoryRepository.save(PaymentHistory.paid(subscription.getId(), orderId, tid, amount, receiptUrl));
 
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new IllegalStateException("member not found: " + memberId));
@@ -66,7 +66,7 @@ public class SubscriptionWriter {
     /** 업그레이드 확정: 플랜 즉시 변경 + BID 교체 + 결제이력 + 멤버 등급 변경 (다음 결제일은 유지) */
     @Transactional
     public void applyUpgrade(Long memberId, SubscriptionPlan targetPlan,
-                            String bid, String orderId, String tid, int amount) {
+                            String bid, String orderId, String tid, int amount, String receiptUrl) {
 
         Subscription subscription = subscriptionRepository.findByMemberId(memberId)
                 .orElseThrow(() -> new IllegalStateException("활성 구독이 없습니다. memberId=" + memberId));
@@ -74,7 +74,7 @@ public class SubscriptionWriter {
         subscription.changePlan(targetPlan);   // 즉시 변경 (주기는 동일)
         subscription.updateBid(bid);            // 새 카드(BID) 교체
 
-        paymentHistoryRepository.save(PaymentHistory.paid(subscription.getId(), orderId, tid, amount));
+        paymentHistoryRepository.save(PaymentHistory.paid(subscription.getId(), orderId, tid, amount, receiptUrl));
 
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new IllegalStateException("member not found: " + memberId));
@@ -101,13 +101,13 @@ public class SubscriptionWriter {
     // ── 정기결제(스케줄러) ────────────────────────────
     /** 정기결제 성공: 예약 변경 반영 + 다음 결제일 갱신 + 결제이력 + 멤버 등급 동기화 */
     @Transactional
-    public void applyRecurringSuccess(Long subscriptionId, String orderId, String tid, int amount) {
+    public void applyRecurringSuccess(Long subscriptionId, String orderId, String tid, int amount, String receiptUrl) {
         Subscription subscription = subscriptionRepository.findById(subscriptionId)
                 .orElseThrow(() -> new IllegalStateException("subscription not found: " + subscriptionId));
 
         subscription.renewAfterPayment();   // 예약(다운그레이드/주기변경) 반영 + 다음 결제일 + 재시도 초기화
 
-        paymentHistoryRepository.save(PaymentHistory.paid(subscription.getId(), orderId, tid, amount));
+        paymentHistoryRepository.save(PaymentHistory.paid(subscription.getId(), orderId, tid, amount, receiptUrl));
 
         Member member = memberRepository.findById(subscription.getMemberId())
                 .orElseThrow(() -> new IllegalStateException("member not found: " + subscription.getMemberId()));

@@ -106,7 +106,7 @@ public class RecurringBillingScheduler {
 
         if (pay.paid()) {
             // 상세 로그(저장 완료)는 Writer 에서 남긴다
-            subscriptionWriter.applyRecurringSuccess(subscription.getId(), orderId, pay.tid(), amount);
+            subscriptionWriter.applyRecurringSuccess(subscription.getId(), orderId, pay.tid(), amount, pay.receiptUrl());
             return Outcome.CHARGED;
         }
         // 카드 거절/한도초과 등 '실제 결제 실패'만 재시도 횟수 차감 → 소진 시 해지+FREE (상세 로그는 Writer)

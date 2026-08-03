@@ -43,13 +43,17 @@ public class PaymentHistory extends BaseEntity {
     @Column(nullable = false)
     private PaymentStatus status;
 
-    public static PaymentHistory paid(Long subscriptionId, String orderId, String tid, int amount) {
+    private String receiptUrl;         // NicePay 매출전표 URL (승인 성공 건만)
+
+    public static PaymentHistory paid(Long subscriptionId, String orderId, String tid, int amount, String receiptUrl) {
         return PaymentHistory.builder()
                 .subscriptionId(subscriptionId)
                 .orderId(orderId)
                 .tid(tid)
                 .amount(amount)
                 .status(PaymentStatus.PAID)
+                // NicepayClient 는 값이 없으면 빈 문자열을 주므로 null 로 통일 (프론트가 null 로만 판단하게)
+                .receiptUrl(receiptUrl == null || receiptUrl.isBlank() ? null : receiptUrl)
                 .build();
     }
 

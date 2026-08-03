@@ -84,7 +84,10 @@ public class SubscriptionResDto {
         @Schema(description = "청구 내역 한 건")
         public record BillingItem(
                 @Schema(description = "결제일", example = "2026-07-27") LocalDate date,
-                @Schema(description = "결제 금액(원)", example = "9900") int amount
+                @Schema(description = "결제 금액(원)", example = "9900") int amount,
+                @Schema(description = "영수증(매출전표) URL. 새 탭/팝업으로 열면 됨. null 이면 '영수증 보기' 미노출",
+                        example = "https://npg.nicepay.co.kr/issue/IssueLoader.do?type=0&innerWin=Y&TID=UT0034784m0116")
+                String receiptUrl
         ) {
         }
     }

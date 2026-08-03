@@ -115,7 +115,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             return SubscribeResult.paymentFailed(payOrderId, pay.message());
         }
         try {
-            subscriptionWriter.saveSuccessfulPayment(memberId, plan, cycle, bid, payOrderId, pay.tid(), amount);
+            subscriptionWriter.saveSuccessfulPayment(memberId, plan, cycle, bid, payOrderId, pay.tid(), amount,
+                    pay.receiptUrl());
         } catch (Exception e) {
             // 결제는 승인됐는데 저장 실패 → 돈은 빠져나갔으나 등급 미반영. 롤백 불가, 수동 조치 필요(알림 대상).
             log.error("[SUBSCRIPTION] 결제 승인됐으나 구독 저장 실패 — 수동 조치 필요 "
@@ -138,7 +139,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             return SubscribeResult.paymentFailed(payOrderId, pay.message());
         }
         try {
-            subscriptionWriter.applyUpgrade(memberId, targetPlan, bid, payOrderId, pay.tid(), amount);
+            subscriptionWriter.applyUpgrade(memberId, targetPlan, bid, payOrderId, pay.tid(), amount, pay.receiptUrl());
         } catch (Exception e) {
             // 차액은 승인됐는데 저장 실패 → 돈은 빠져나갔으나 플랜 미반영. 수동 조치 필요(알림 대상).
             log.error("[SUBSCRIPTION] 업그레이드 차액 승인됐으나 저장 실패 — 수동 조치 필요 "
@@ -200,7 +201,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                     .findTop5BySubscriptionIdAndStatusOrderByCreatedAtDesc(sub.getId(), PaymentStatus.PAID)
                     .stream()
                     .map(p -> new SubscriptionResDto.SubscriptionPageRes.BillingItem(
-                            p.getCreatedAt().toLocalDate(), p.getAmount()))
+                            p.getCreatedAt().toLocalDate(), p.getAmount(), p.getReceiptUrl()))
                     .toList();
         }
 
