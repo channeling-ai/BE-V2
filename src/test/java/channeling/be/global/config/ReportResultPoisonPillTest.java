@@ -12,6 +12,7 @@ import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.header.internals.RecordHeader;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +44,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -154,7 +156,32 @@ class ReportResultPoisonPillTest {
             assertThat(dlt.headers().lastHeader("kafka_dlt-exception-fqcn")).isNotNull();
         }
 
-        // 값이 없으니 본문 기반 복구(recover)는 호출되지 않는다 — 헤더 기반 종결은 후속 PR
+        // 값이 없으니 본문 기반 복구(recover)는 호출되지 않는다
         verify(recoveryHandler, never()).recover(any());
+    }
+
+    @Test
+    @DisplayName("깨진 메시지에 task_id·step 헤더가 있으면 그 Task를 바로 종결한다")
+    void poisonPillWithHeadersTerminatesTask() throws Exception {
+        ProducerRecord<String, String> record = new ProducerRecord<>(TOPIC, "key", "{broken");
+        record.headers().add(new RecordHeader("task_id", "77".getBytes(StandardCharsets.UTF_8)));
+        record.headers().add(new RecordHeader("step", "analysis".getBytes(StandardCharsets.UTF_8)));
+        producer.send(record).get(10, TimeUnit.SECONDS);
+
+        verify(recoveryHandler, timeout(15_000)).terminate(77L, "analysis");
+        verify(recoveryHandler, never()).recover(any());
+    }
+
+    @Test
+    @DisplayName("헤더가 없는 깨진 메시지는 종결하지 않고 리퍼로 넘긴다")
+    void poisonPillWithoutHeadersIsLeftToReaper() throws Exception {
+        send("{broken-no-header");
+        send(validJson(3L));
+
+        // 뒤 메시지가 처리됐다면 앞의 깨진 메시지도 에러 핸들러를 이미 지났다
+        ReportResultMessage next = listener.received.poll(15, TimeUnit.SECONDS);
+        assertThat(next).isNotNull();
+        assertThat(next.taskId()).isEqualTo(3L);
+        verify(recoveryHandler, never()).terminate(any(), any());
     }
 }

@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
@@ -32,6 +33,7 @@ import org.springframework.kafka.support.serializer.JsonDeserializer;
 import org.springframework.messaging.converter.MessageConversionException;
 import org.springframework.util.backoff.FixedBackOff;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -39,6 +41,10 @@ import java.util.Map;
 @Slf4j
 @Configuration
 public class KafkaConsumerConfig {
+
+    // 발행 측(FastAPI)이 붙여 보내는 헤더 — 본문이 깨져도 남아 있어 역직렬화 실패 메시지의 주인을 알 수 있다.
+    private static final String HEADER_TASK_ID = "task_id";
+    private static final String HEADER_STEP = "step";
 
     @Value("${spring.kafka.bootstrap-servers}")
     private String bootstrapServers;
@@ -134,7 +140,9 @@ public class KafkaConsumerConfig {
         DefaultErrorHandler handler = new DefaultErrorHandler((record, ex) -> {
             dltRecoverer.accept(record, ex);
             if (record.value() instanceof ReportResultMessage message) {
-                recoveryHandler.recover(message);
+                recoveryHandler.recover(message);                  // 처리 실패: 값이 온전하니 그대로 종결
+            } else {
+                terminateFromHeaders(record, recoveryHandler);     // 역직렬화 실패: 헤더의 taskId·step으로 종결
             }
         }, new FixedBackOff(1000L, 3L));   // 처리 실패는 1초 간격으로 3회 재시도한 뒤 격리
 
@@ -149,6 +157,36 @@ public class KafkaConsumerConfig {
         );
 
         return handler;
+    }
+
+    // 값이 null(역직렬화 실패)이어도 헤더의 taskId·step으로 그 사용자의 Task를 바로 종결한다.
+    //  헤더가 없으면(구버전 발행 측 등) 로그만 남기고, 종결은 시간 기반 리퍼에 맡긴다.
+    private void terminateFromHeaders(ConsumerRecord<?, ?> record, ReportResultRecoveryHandler recoveryHandler) {
+        Long taskId = readLongHeader(record, HEADER_TASK_ID);
+        String step = readStringHeader(record, HEADER_STEP);
+        if (taskId != null && step != null) {
+            recoveryHandler.terminate(taskId, step);
+        } else {
+            log.error("역직렬화 실패 + 헤더 부족으로 즉시 종결 불가 → 리퍼로 이월. topic={}, partition={}, offset={}",
+                    record.topic(), record.partition(), record.offset());
+        }
+    }
+
+    private Long readLongHeader(ConsumerRecord<?, ?> record, String key) {
+        String raw = readStringHeader(record, key);
+        if (raw == null) return null;
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            log.warn("헤더 파싱 실패 - key={}, value={}", key, raw);
+            return null;
+        }
+    }
+
+    private String readStringHeader(ConsumerRecord<?, ?> record, String key) {
+        Header header = record.headers().lastHeader(key);
+        if (header == null || header.value() == null) return null;
+        return new String(header.value(), StandardCharsets.UTF_8);
     }
 
     private CommonErrorHandler recommendErrorHandler(
