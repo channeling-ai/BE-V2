@@ -1,0 +1,22 @@
+# Grafana Tempo — 단일 바이너리 로컬 최소 구성
+# OTLP로 트레이스 수신 → 로컬 스토리지 저장 → Grafana Tempo 데이터소스로 조회
+# (ingester/compactor 등은 기본값 사용)
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 0.0.0.0:4318   # BE/FastAPI가 OTLP HTTP로 여기 발행
+        grpc:
+          endpoint: 0.0.0.0:4317
+
+storage:
+  trace:
+    backend: local
+    wal:
+      path: /var/tempo/wal
+    local:
+      path: /var/tempo/blocks

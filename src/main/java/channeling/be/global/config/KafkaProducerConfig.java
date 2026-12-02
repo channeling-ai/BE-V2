@@ -51,6 +51,9 @@ public class KafkaProducerConfig {
 
     @Bean
     public KafkaTemplate<String, Object> kafkaTemplate() {
-        return new KafkaTemplate<>(producerFactory());
+        KafkaTemplate<String, Object> template = new KafkaTemplate<>(producerFactory());
+        // 발행 시 traceparent를 Kafka 헤더에 넣고 producer span을 만든다
+        template.setObservationEnabled(true);
+        return template;
     }
 }

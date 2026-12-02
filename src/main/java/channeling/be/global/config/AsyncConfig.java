@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.task.support.ContextPropagatingTaskDecorator;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -66,6 +67,9 @@ public class AsyncConfig implements AsyncConfigurer {
         //  → 커밋 후 발행 대기 중이던 Kafka 발행이 드롭되어 리포트가 스턱 PENDING 되는 것 방지
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(20);
+
+        // @Async 경계로 trace context(그리고 MDC)를 넘긴다 → AFTER_COMMIT Kafka 발행이 HTTP 요청과 같은 trace로 이어진다
+        executor.setTaskDecorator(new ContextPropagatingTaskDecorator());
 
         executor.initialize();
         ExecutorServiceMetrics.monitor(meterRegistry, executor.getThreadPoolExecutor(), metricName);
