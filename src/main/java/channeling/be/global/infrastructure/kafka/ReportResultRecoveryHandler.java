@@ -48,6 +48,24 @@ public class ReportResultRecoveryHandler {
         }
     }
 
+    /** 리퍼 경로 — step을 모르니 PENDING인 스텝(overview·analysis)을 모두 가드 종결한다. */
+    @Transactional
+    public void terminateAllPending(Long taskId) {
+        try {
+            taskRepository.findByIdFetchWithReportAndMember(taskId).ifPresentOrElse(
+                    task -> {
+                        Long userId = task.getReport().getVideo().getChannel().getMember().getId();
+                        Long reportId = task.getReport().getId();
+                        failStep(taskId, "overview", userId, reportId);
+                        failStep(taskId, "analysis", userId, reportId);
+                    },
+                    () -> log.error("리퍼 종결 불가 - Task 조회 실패, taskId: {}", taskId)
+            );
+        } catch (Exception e) {
+            log.error("리퍼 종결 중 오류 - taskId: {}", taskId, e);
+        }
+    }
+
     private void failStep(Long taskId, String step, Long userId, Long reportId) {
         int changed = switch (step) {
             case "overview" -> taskRepository.failOverviewStatusIfPending(taskId);

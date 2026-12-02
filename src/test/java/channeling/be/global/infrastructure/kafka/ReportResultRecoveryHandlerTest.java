@@ -87,6 +87,18 @@ class ReportResultRecoveryHandlerTest {
     }
 
     @Test
+    @DisplayName("리퍼 경로는 PENDING인 스텝만 종결하고 그 스텝만 알린다")
+    void terminateAllPending_onlyPendingSteps() {
+        given(taskRepository.failOverviewStatusIfPending(10L)).willReturn(0); // 이미 COMPLETED
+        given(taskRepository.failAnalysisStatusIfPending(10L)).willReturn(1); // PENDING이었음
+
+        handler.terminateAllPending(10L);
+
+        verify(eventPublisher, never()).publishEvent(new RedisPublishEvent(1L, "overview", false, 100L));
+        verify(eventPublisher).publishEvent(new RedisPublishEvent(1L, "analysis", false, 100L));
+    }
+
+    @Test
     @DisplayName("구버전 무조건 업데이트(failXxxStatus)는 더 이상 호출하지 않는다")
     void recover_doesNotUseUnguardedUpdate() {
         given(taskRepository.failOverviewStatusIfPending(10L)).willReturn(1);
