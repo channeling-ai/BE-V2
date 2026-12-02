@@ -27,7 +27,7 @@ public class ReportKafkaEventListener {
     private final NewTopic analysisTopic;
     private final TransactionTemplate transactionTemplate;
 
-    @Async
+    @Async("eventExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handleReportKafkaEvent(ReportKafkaEvent event) {
         try {

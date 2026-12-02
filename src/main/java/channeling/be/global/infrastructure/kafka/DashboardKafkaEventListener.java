@@ -23,7 +23,7 @@ public class DashboardKafkaEventListener {
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final NewTopic dashboardTopic;
 
-    @Async
+    @Async("eventExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handleDashboardKafkaEvent(DashboardKafkaEvent event) {
         try {

@@ -27,7 +27,7 @@ public class RecommendReportKafkaEventListener {
     private final RedisUtil redisUtil;
     private final TransactionTemplate transactionTemplate;
 
-    @Async
+    @Async("eventExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handleRecommendReportKafkaEvent(RecommendReportKafkaEvent event) {
         try {
