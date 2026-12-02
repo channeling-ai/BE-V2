@@ -27,6 +27,16 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     Optional<Task> findByReportId(Long reportId);
 
+    // 가드 업데이트 — PENDING일 때만 FAILED로 바꾼다. 반환값(바뀐 행 수)으로 알림 여부를 판단해
+    //  방금 COMPLETED된 스텝을 FAILED로 덮어쓰는 레이스를 막는다.
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Task t SET t.overviewStatus = 'FAILED' WHERE t.id = :id AND t.overviewStatus = 'PENDING'")
+    int failOverviewStatusIfPending(@Param("id") Long id);
+
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Task t SET t.analysisStatus = 'FAILED' WHERE t.id = :id AND t.analysisStatus = 'PENDING'")
+    int failAnalysisStatusIfPending(@Param("id") Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM Task t WHERE t.report.id = :reportId")
     Optional<Task> findByReportIdWithLock(@Param("reportId") Long reportId);
