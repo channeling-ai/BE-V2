@@ -10,21 +10,30 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
+import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.support.serializer.DeserializationException;
+import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
 import org.springframework.kafka.support.serializer.JsonDeserializer;
+import org.springframework.messaging.converter.MessageConversionException;
 import org.springframework.util.backoff.FixedBackOff;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Slf4j
@@ -42,21 +51,27 @@ public class KafkaConsumerConfig {
         config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
 
-        JsonDeserializer<ReportResultMessage> deserializer =
-                new JsonDeserializer<>(ReportResultMessage.class, false);
+        // 역직렬화 실패(poison pill)를 ErrorHandlingDeserializer로 감싼다.
+        //  감싸지 않으면 깨진 메시지 하나가 poll() 단계에서 계속 실패해 오프셋이 멈추고, 같은 파티션의 정상 메시지까지 막힌다.
+        //  감싸면 값이 null로 오고 예외는 헤더에 실려, 에러 핸들러 → DLT 경로를 정상적으로 탄다.
+        ErrorHandlingDeserializer<String> keyDeserializer =
+                new ErrorHandlingDeserializer<>(new StringDeserializer());
+        ErrorHandlingDeserializer<ReportResultMessage> valueDeserializer =
+                new ErrorHandlingDeserializer<>(new JsonDeserializer<>(ReportResultMessage.class, false));
 
-        return new DefaultKafkaConsumerFactory<>(config, new StringDeserializer(), deserializer);
+        return new DefaultKafkaConsumerFactory<>(config, keyDeserializer, valueDeserializer);
     }
 
     @Bean
     public ConcurrentKafkaListenerContainerFactory<String, ReportResultMessage> reportResultListenerContainerFactory(
             KafkaTemplate<String, Object> kafkaTemplate,
+            ProducerFactory<String, Object> producerFactory,
             ReportResultRecoveryHandler recoveryHandler) {
 
         ConcurrentKafkaListenerContainerFactory<String, ReportResultMessage> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(reportResultConsumerFactory());
-        factory.setCommonErrorHandler(errorHandler(kafkaTemplate, recoveryHandler));
+        factory.setCommonErrorHandler(errorHandler(kafkaTemplate, rawBytesTemplate(producerFactory), recoveryHandler));
         return factory;
     }
 
@@ -93,18 +108,41 @@ public class KafkaConsumerConfig {
         return new TopicPartition(record.topic() + ".DLT", record.partition());
     }
 
+    // 역직렬화 실패 메시지는 DLT로 원본 byte[]가 넘어온다. 기본 템플릿(JsonSerializer)으로 보내면
+    //  base64 JSON 문자열로 바뀌어 원본을 잃으므로, byte[]는 ByteArraySerializer 템플릿으로 그대로 보낸다.
+    //  DeadLetterPublishingRecoverer는 템플릿끼리 트랜잭션 설정이 같아야 해서, 기본 프로듀서처럼 트랜잭션을 켜고 접두사만 나눈다.
+    private KafkaTemplate<String, byte[]> rawBytesTemplate(ProducerFactory<String, Object> producerFactory) {
+        DefaultKafkaProducerFactory<String, byte[]> factory = new DefaultKafkaProducerFactory<>(
+                producerFactory.getConfigurationProperties(), new StringSerializer(), new ByteArraySerializer());
+        if (producerFactory.transactionCapable()) {
+            factory.setTransactionIdPrefix("channeling-be-dlt-tx-");
+        }
+        return new KafkaTemplate<>(factory);
+    }
+
     private CommonErrorHandler errorHandler(
             KafkaTemplate<String, Object> kafkaTemplate,
+            KafkaTemplate<String, byte[]> rawBytesTemplate,
             ReportResultRecoveryHandler recoveryHandler) {
 
-        DeadLetterPublishingRecoverer dltRecoverer = new DeadLetterPublishingRecoverer(kafkaTemplate, KafkaConsumerConfig::dotDltDestination);
+        Map<Class<?>, KafkaOperations<?, ?>> templates = new LinkedHashMap<>();
+        templates.put(byte[].class, rawBytesTemplate);   // 역직렬화 실패: 원본 바이트 그대로
+        templates.put(Object.class, kafkaTemplate);      // 처리 실패: 역직렬화된 값을 JSON으로
+        DeadLetterPublishingRecoverer dltRecoverer =
+                new DeadLetterPublishingRecoverer(templates, KafkaConsumerConfig::dotDltDestination);
 
         DefaultErrorHandler handler = new DefaultErrorHandler((record, ex) -> {
             dltRecoverer.accept(record, ex);
             if (record.value() instanceof ReportResultMessage message) {
                 recoveryHandler.recover(message);
             }
-        }, new FixedBackOff(0L, 3L));
+        }, new FixedBackOff(1000L, 3L));   // 처리 실패는 1초 간격으로 3회 재시도한 뒤 격리
+
+        // 재시도해도 소용없는 영구 실패(역직렬화·변환)는 바로 격리해 파티션 지연을 막는다
+        handler.addNotRetryableExceptions(
+                DeserializationException.class,
+                MessageConversionException.class
+        );
 
         handler.setRetryListeners((record, ex, deliveryAttempt) ->
                 log.warn("Kafka 재시도 - {}번째 시도, 원인: {}", deliveryAttempt, ex.getMessage())
