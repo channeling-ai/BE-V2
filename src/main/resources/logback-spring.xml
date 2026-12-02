@@ -21,7 +21,8 @@
     <!-- 로컬 환경: 색상 로깅 (가독성) -->
     <appender name="CONSOLE_PRETTY" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %cyan([%thread]) %highlight(%-5level) %yellow(%logger{36}) - %msg%n</pattern>
+            <!-- traceId/spanId를 로그에 노출해 요청 단위로 로그를 묶어 본다 -->
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %cyan([%thread]) %magenta([%X{traceId:-},%X{spanId:-}]) %highlight(%-5level) %yellow(%logger{36}) - %msg%n</pattern>
         </encoder>
     </appender>
 

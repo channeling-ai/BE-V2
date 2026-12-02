@@ -55,6 +55,8 @@ public class KafkaConsumerConfig {
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(reportResultConsumerFactory());
         factory.setCommonErrorHandler(errorHandler(kafkaTemplate, recoveryHandler));
+        // 소비 시 Kafka 헤더의 traceparent를 꺼내 trace를 이어가고 consumer span을 만든다
+        factory.getContainerProperties().setObservationEnabled(true);
         return factory;
     }
 
@@ -81,6 +83,8 @@ public class KafkaConsumerConfig {
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(recommendReportResultConsumerFactory());
         factory.setCommonErrorHandler(recommendErrorHandler(kafkaTemplate, recoveryHandler));
+        // 소비 시 Kafka 헤더의 traceparent를 꺼내 trace를 이어가고 consumer span을 만든다
+        factory.getContainerProperties().setObservationEnabled(true);
         return factory;
     }
 
@@ -149,6 +153,8 @@ public class KafkaConsumerConfig {
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(dashboardResultConsumerFactory());
         factory.setCommonErrorHandler(dashboardErrorHandler(kafkaTemplate, recoveryHandler));
+        // 소비 시 Kafka 헤더의 traceparent를 꺼내 trace를 이어가고 consumer span을 만든다
+        factory.getContainerProperties().setObservationEnabled(true);
         return factory;
     }
 

@@ -1,0 +1,45 @@
+# 부하 측정용 모니터링 스택 (로컬 전용)
+#   prometheus → 호스트의 Spring 앱(/actuator/prometheus) 스크랩
+#   grafana    → prometheus 데이터소스 시각화
+#   실행: docker compose -f monitoring/docker-compose.yml up -d
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: rt_prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # 분산 트레이싱 백엔드 (OTLP 수신 → 저장 → Grafana에서 조회)
+  tempo:
+    image: grafana/tempo:latest
+    container_name: rt_tempo
+    command: [ "-config.file=/etc/tempo.yaml" ]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+    ports:
+      - "3200:3200"     # Tempo query API (Grafana가 조회)
+      - "4318:4318"     # OTLP HTTP  ← 호스트의 BE가 여기로 트레이스 발행
+      - "4317:4317"     # OTLP gRPC
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: rt_grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - tempo
