@@ -8,6 +8,8 @@ import channeling.be.global.infrastructure.kafka.dto.consumer.DashboardResultMes
 import channeling.be.global.infrastructure.kafka.dto.consumer.ReportResultMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -84,11 +86,18 @@ public class KafkaConsumerConfig {
         return factory;
     }
 
+    // DLT 목적지를 KafkaTopicConfig가 선언한 "{topic}.DLT"로 지정한다.
+    //  spring-kafka 기본 목적지는 "{topic}-dlt"라, 선언한 토픽은 비고 실패 메시지는 auto-create된 다른 토픽에 쌓였다.
+    //  .DLT 토픽은 원 토픽과 같은 partitions로 선언돼 있어 원 파티션 번호를 그대로 쓴다.
+    static TopicPartition dotDltDestination(ConsumerRecord<?, ?> record, Exception ex) {
+        return new TopicPartition(record.topic() + ".DLT", record.partition());
+    }
+
     private CommonErrorHandler errorHandler(
             KafkaTemplate<String, Object> kafkaTemplate,
             ReportResultRecoveryHandler recoveryHandler) {
 
-        DeadLetterPublishingRecoverer dltRecoverer = new DeadLetterPublishingRecoverer(kafkaTemplate);
+        DeadLetterPublishingRecoverer dltRecoverer = new DeadLetterPublishingRecoverer(kafkaTemplate, KafkaConsumerConfig::dotDltDestination);
 
         DefaultErrorHandler handler = new DefaultErrorHandler((record, ex) -> {
             dltRecoverer.accept(record, ex);
@@ -156,7 +165,7 @@ public class KafkaConsumerConfig {
             KafkaTemplate<String, Object> kafkaTemplate,
             DashboardResultRecoveryHandler recoveryHandler) {
 
-        DeadLetterPublishingRecoverer dltRecoverer = new DeadLetterPublishingRecoverer(kafkaTemplate);
+        DeadLetterPublishingRecoverer dltRecoverer = new DeadLetterPublishingRecoverer(kafkaTemplate, KafkaConsumerConfig::dotDltDestination);
 
         DefaultErrorHandler handler = new DefaultErrorHandler((record, ex) -> {
             dltRecoverer.accept(record, ex);
