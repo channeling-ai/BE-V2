@@ -58,3 +58,12 @@ dummy-report:
   budget:
     # 전체 일일 생성 비용 상한(USD). 소진되면 새 생성만 503, 캐시/추천 히트는 계속 응답
     daily-usd: ${DUMMY_REPORT_DAILY_BUDGET_USD:2.0}
+
+# 오래 PENDING인 리포트 Task를 FAILED로 종결하는 리퍼 (PendingTaskReaper)
+reaper:
+  pending:
+    enabled: ${REAPER_PENDING_ENABLED:false}                    # 킬 스위치. false면 빈 자체가 만들어지지 않는다
+    dry-run: ${REAPER_PENDING_DRY_RUN:true}                     # true면 대상만 로그로 남기고 상태는 바꾸지 않는다
+    threshold-minutes: ${REAPER_PENDING_THRESHOLD_MINUTES:15}  # 이 시간 넘게 PENDING이면 종결 (실제 처리 p99 위로)
+    max-batch: ${REAPER_PENDING_MAX_BATCH:100}                 # 한 번에 종결할 최대 건수
+    interval-ms: ${REAPER_PENDING_INTERVAL_MS:300000}          # 5분마다 스윕

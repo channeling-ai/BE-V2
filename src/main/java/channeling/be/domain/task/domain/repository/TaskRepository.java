@@ -2,6 +2,7 @@ package channeling.be.domain.task.domain.repository;
 
 import channeling.be.domain.task.domain.Task;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -10,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,6 +28,17 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     Optional<Task> findByIdFetchWithReportAndMember(@Param("taskId") Long taskId);
 
     Optional<Task> findByReportId(Long reportId);
+
+    // 오래 PENDING인 Task id — 리퍼가 시간 기반으로 종결할 대상 (오래된 순, pageable로 한 번에 처리할 상한을 건다)
+    @Query("""
+        SELECT t.id
+        FROM Task t
+        WHERE (t.overviewStatus = channeling.be.domain.task.domain.TaskStatus.PENDING
+               OR t.analysisStatus = channeling.be.domain.task.domain.TaskStatus.PENDING)
+          AND t.createdAt < :threshold
+        ORDER BY t.createdAt
+    """)
+    List<Long> findStalePendingTaskIds(@Param("threshold") LocalDateTime threshold, Pageable pageable);
 
     // 가드 업데이트 — PENDING일 때만 FAILED로 바꾼다. 반환값(바뀐 행 수)으로 알림 여부를 판단해
     //  방금 COMPLETED된 스텝을 FAILED로 덮어쓰는 레이스를 막는다.
