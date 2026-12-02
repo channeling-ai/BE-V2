@@ -48,6 +48,8 @@ dependencies {
 
     // actuator
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    // Prometheus 지표 레지스트리 (@Async 풀 포화·caller-run 계측). 엔드포인트 노출은 환경변수로만 켠다.
+    implementation 'io.micrometer:micrometer-registry-prometheus'
 
     // JWT
     implementation 'com.auth0:java-jwt:4.5.0'

@@ -30,7 +30,7 @@ public class TrendKeywordServiceImpl implements TrendKeywordService {
     private final ChannelRepository channelRepository;
     private final RestTemplate restTemplate;
 
-    @Async // 비동기로 호출
+    @Async("loginExecutor") // 비동기로 호출
     @Override
     public void updateChannelTrendKeyword(Member member) {
         Channel channel = channelRepository.findByMember(member).orElseThrow(() -> new ChannelHandler(ErrorStatus._MEMBER_NOT_FOUND));

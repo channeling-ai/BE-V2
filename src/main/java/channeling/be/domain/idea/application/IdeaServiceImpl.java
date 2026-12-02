@@ -80,7 +80,7 @@ public class IdeaServiceImpl implements IdeaService {
         log.info("Deleted {} unbookmarked ideas for memberId={}", deletedCount, loginMember.getId());
     }
 
-    @Async
+    @Async("loginExecutor")
     @Override
     @Transactional
     public void deleteNotBookMarkedIdeasAsync(Member loginMember) {

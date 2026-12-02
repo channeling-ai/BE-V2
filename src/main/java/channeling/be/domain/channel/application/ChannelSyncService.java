@@ -23,7 +23,7 @@ public class ChannelSyncService {
      *
      * @param member 동기화할 채널의 소유자
      */
-    @Async
+    @Async("loginExecutor")
     public void syncChannelAsync(Member member) {
         try {
             log.info("채널 비동기 동기화 시작 - memberId: {}", member.getId());

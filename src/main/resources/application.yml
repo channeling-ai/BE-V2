@@ -38,6 +38,12 @@ management:
       probes:
         enabled: true
       show-details: never
+  # /actuator/prometheus는 인증 없이 열리므로 기본 노출하지 않는다.
+  #  부하 측정 등에서만 MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,info,prometheus 로 켠다.
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 # 체험용 더미 리포트 (로그인 없이 URL만으로 즉석 생성)
 # 실제 값은 배포 환경에서 튜닝한다 — 서버 부담 최소화 우선.

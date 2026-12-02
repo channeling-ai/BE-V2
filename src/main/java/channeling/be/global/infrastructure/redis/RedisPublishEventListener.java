@@ -14,7 +14,7 @@ public class RedisPublishEventListener {
 
     private final RedisUtil redisUtil;
 
-    @Async
+    @Async("eventExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handle(RedisPublishEvent event) {
         if (event.success()) {
